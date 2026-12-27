@@ -33,23 +33,29 @@ def respond(owner, steps):
         read(wt.HWND(hwnd), buf, len(buf))
         return buf.value
 
-    def file_field(dialog):
-        fields = []
+    def file_field(dialog, directory):
+        fields, combos = [], []
 
         @ct.WINFUNCTYPE(wt.BOOL, wt.HWND, wt.LPARAM)
         def collect(hwnd, _):
             if own(hwnd) and user.IsWindowVisible(wt.HWND(hwnd)) and text(hwnd, cls=True) == "Edit":
                 parent = user.GetParent(wt.HWND(hwnd))
+                fields.append(hwnd)
                 if parent and own(parent) and text(parent, cls=True) == "ComboBox":
-                    fields.append(hwnd)
+                    combos.append(hwnd)
             return True
 
         user.EnumChildWindows(wt.HWND(dialog), collect, 0)
-        return fields[0] if len(fields) == 1 else None
+        # Folder pickers can have a single plain Edit instead of a ComboBox.
+        if directory and len(fields) == 1:
+            return fields[0]
+        return combos[0] if len(combos) == 1 else None
 
     for title, path in steps:
         print(f"Waiting for native dialog {title!r}, {'cancel' if path is None else 'accept'}", flush=True)
         deadline = time.monotonic() + 15
+        directory = path is not None and path.is_dir()
+        last_state = "waiting for window"
         while time.monotonic() < deadline:
             time.sleep(0.05)
             dialog = user.GetWindow(wt.HWND(owner), gw_enabledpopup)
@@ -60,14 +66,16 @@ def respond(owner, steps):
             command = cancel if path is None else ok
             button = user.GetDlgItem(wt.HWND(dialog), command)
             if not button or not own(button) or not user.IsWindowVisible(wt.HWND(button)):
+                last_state = "waiting for button"
                 continue
             if path is not None:
-                field = file_field(dialog)
+                field = file_field(dialog, directory)
                 if not field or not own(field):
+                    last_state = "waiting for file field"
                     continue
                 # Let the shell populate the default name before editing the selection.
                 time.sleep(0.35)
-                if field != file_field(dialog) or not own(field):
+                if field != file_field(dialog, directory) or not own(field):
                     continue
                 user.SendMessageW(dialog, next_control, field, 1)
                 user.SendMessageW(field, set_selection, 0, -1)
@@ -78,13 +86,23 @@ def respond(owner, steps):
                     print(f"Waiting for {path!s}, current value {text(field)!r}", flush=True)
                     continue
             if not user.IsWindowEnabled(wt.HWND(button)):
+                last_state = "waiting for button to be enabled"
                 continue
             print(f"Found {title!r} in this process, clicking {text(button)!r}", flush=True)
             if not own(button) or not user.PostMessageW(wt.HWND(button), bm_click, 0, 0):
                 raise RuntimeError(f"Could not confirm {title!r}")
             break
         else:
-            raise TimeoutError(f"No matching native dialog or unambiguous file field for {title!r}")
+            if dialog and own(dialog) and text(dialog) == title:
+                @ct.WINFUNCTYPE(wt.BOOL, wt.HWND, wt.LPARAM)
+                def describe(hwnd, _):
+                    if own(hwnd) and user.IsWindowVisible(wt.HWND(hwnd)):
+                        print(text(hwnd, cls=True), user.GetDlgCtrlID(wt.HWND(hwnd)), text(hwnd)[:80], flush=True)
+                    return True
+
+                user.EnumChildWindows(wt.HWND(dialog), describe, 0)
+                user.PostMessageW(wt.HWND(dialog), 0x0010, 0, 0)  # WM_CLOSE
+            raise TimeoutError(f"Native dialog {title!r}: {last_state}")
 
 
 def exercise():
