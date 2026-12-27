@@ -5,6 +5,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest.mock import Mock
@@ -43,7 +44,7 @@ def exercise_dialogs():
 
     from PySide6.QtCore import QEvent, Qt, QTimer
     from PySide6.QtTest import QTest
-    from PySide6.QtWidgets import QApplication, QFileDialog, QPushButton
+    from PySide6.QtWidgets import QApplication, QFileDialog, QLineEdit, QPushButton
 
     from project_core import scan
     from project_view import LOCAL_FILTER, PORTABLE_FILTER, ProjectView
@@ -63,17 +64,25 @@ def exercise_dialogs():
     name = "тест 1.txt"
     mode = QFileDialog.FileMode
 
+    def enter_name(dialog):
+        # selectFile() can leave an already focused editor empty on Windows.
+        # Enter the actual name and let the asynchronous directory model settle.
+        dialog.setDirectory(str(target.parent))
+        editor = dialog.findChild(QLineEdit, "fileNameEdit")
+        check.assertIsNotNone(editor)
+        editor.setText(target.name)
+        if [Path(value) for value in dialog.selectedFiles()] == [target]:
+            dialog.accept()
+
     def save(dialog):
         check.assertEqual(dialog.acceptMode(), QFileDialog.AcceptMode.AcceptSave)
         check.assertEqual(dialog.nameFilters(), [LOCAL_FILTER, PORTABLE_FILTER])
         dialog.selectNameFilter(PORTABLE_FILTER)
-        dialog.selectFile(str(target))
-        dialog.accept()
+        enter_name(dialog)
 
     def reopen(dialog):
         check.assertEqual(dialog.fileMode(), mode.ExistingFile)
-        dialog.selectFile(str(target))
-        dialog.accept()
+        enter_name(dialog)
 
     def cancel(dialog):
         check.assertEqual(dialog.fileMode(), mode.Directory)
@@ -87,6 +96,7 @@ def exercise_dialogs():
     def click(button, *actions):
         pending = list(actions)
         errors = []
+        deadline = time.monotonic() + 12
 
         def respond():
             dialog = app.activeModalWidget()
@@ -95,8 +105,11 @@ def exercise_dialogs():
             try:
                 check.assertIsInstance(dialog, QFileDialog)
                 check.assertTrue(pending, f"Unexpected dialog: {dialog.windowTitle()}")
-                pending.pop(0)(dialog)
-                check.assertFalse(dialog.isVisible(), f"Dialog stayed open: {dialog.windowTitle()}")
+                pending[0](dialog)
+                if not dialog.isVisible():
+                    pending.pop(0)
+                elif time.monotonic() >= deadline:
+                    check.fail(f"Dialog stayed open: {dialog.windowTitle()}, {dialog.selectedFiles()}")
             except (AssertionError, RuntimeError, TypeError, ValueError) as exc:
                 errors.append(exc)
                 dialog.close()
