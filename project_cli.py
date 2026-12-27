@@ -4,6 +4,7 @@ import argparse
 import json
 import os
 import sys
+from pathlib import Path
 
 from folder_diff import PARTIAL_WARNING, compare_folders
 from project_core import (
@@ -15,7 +16,7 @@ from project_core import (
     search,
     search_bytes,
 )
-from project_io import changes, csv_bytes, dump_project, load_project
+from project_io import bind_project, changes, csv_bytes, dump_project, read_project
 
 CHANGE_FIELDS = ("status", "path", "old_path", "size", "old_size", "sha256", "old_sha256")
 SNAPSHOT_DIFF_WARNING = (
@@ -42,10 +43,12 @@ def _parser():
     commands = parser.add_subparsers(dest="command", required=True)
     inventory = commands.add_parser("scan", help="Создать снимок .saka", allow_abbrev=False)
     inventory.add_argument("paths", metavar="PATH", nargs="+", help="Файл или папка, можно указать несколько")
+    inventory.add_argument("--portable", action="store_true", help="Относительные пути для одной папки")
     find = commands.add_parser("search", help="Найти текст или байты по снимку", allow_abbrev=False)
     find.add_argument("project", metavar="NAME.saka", help="Снимок локальных файлов")
     find.add_argument("query", metavar="QUERY", help="Точный текст или последовательность HEX")
     find.add_argument("--mode", choices=MODES, default="UTF-8", help="Режим поиска (по умолчанию UTF-8)")
+    find.add_argument("--root", metavar="DIR", help="Обязательная папка для переносимого снимка")
     diff = commands.add_parser("diff", help="Сравнить два снимка", allow_abbrev=False)
     diff.add_argument("old", metavar="OLD.saka", help="Исходный снимок")
     diff.add_argument("new", metavar="NEW.saka", help="Новый снимок")
@@ -104,24 +107,33 @@ def _run(args):
         if len(args.paths) > MAX_SOURCES:
             raise UsageError(f"Можно передать до {MAX_SOURCES} источников.")
         paths = [str(local_path(value)) for value in args.paths]
+        if args.portable and (len(paths) != 1 or not checked_path(paths[0]).is_dir()):
+            raise UsageError("Для --portable укажите одну папку.")
         result = scan(paths)
         partial = bool(result["errors"] or result["truncated"])
         if partial and not result["files"]:
             _message("Не удалось прочитать файлы источников. Снимок не создан.")
             return 1
-        payload = dump_project(paths, result["files"], partial=partial)
+        payload = dump_project(paths, result["files"], partial=partial, portable=args.portable)
     else:
         if args.command == "search":
             try:
                 search_bytes(args.query, args.mode)
             except ValueError as exc:
                 raise UsageError("Проверьте длину и формат поискового запроса.") from exc
-            snapshot = load_project(args.project)
+            snapshot = read_project(args.project)
+            if bool(snapshot.get("portable")) != (args.root is not None):
+                raise UsageError("Укажите --root DIR только для переносимого снимка. Для него папка обязательна.")
+            if args.root is not None:
+                snapshot = bind_project(snapshot, args.root)
             result = search(snapshot["files"], args.query, args.mode)
             partial = bool(snapshot.get("partial", False) or result["errors"] or result["truncated"])
             rows = result["hits"]
+            if args.root is not None:
+                for hit in rows:
+                    hit["path"] = Path(hit["path"]).relative_to(snapshot["paths"][0]).as_posix()
             document = {"hits": rows, "error_count": len(result["errors"]), "truncated": result["truncated"]}
-            fields = ("path", "offset", "length", "preview")
+            fields: tuple[str, ...] = ("path", "offset", "length", "preview")
         elif args.command == "folders":
             document = compare_folders(args.left, args.right)
             # Local diagnostics can contain absolute paths. Keep exported paths relative.
@@ -132,8 +144,10 @@ def _run(args):
             rows = document["changes"]
             fields = CHANGE_FIELDS
         else:
-            old = load_project(args.old)
-            new = load_project(args.new)
+            old = read_project(args.old)
+            new = read_project(args.new)
+            if old.get("portable") != new.get("portable"):
+                raise UsageError("Сравните два переносимых снимка или два снимка с локальными путями.")
             partial = old.get("partial", False) or new.get("partial", False)
             delta = changes(old["files"], new["files"], infer_renames=not partial)
             rows = [row for row in delta if row["status"] != "unchanged"]

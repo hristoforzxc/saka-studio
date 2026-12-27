@@ -3,6 +3,7 @@
 import json
 import sys
 import tempfile
+from collections.abc import Callable
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QProcess, QTimer, Signal
@@ -16,9 +17,9 @@ class Job(QObject):
 
     def __init__(self, parent):
         super().__init__(parent)
-        self.process = None
-        self.directory = None
-        self.callback = None
+        self.process: QProcess | None = None
+        self.directory: tempfile.TemporaryDirectory[str] | None = None
+        self.callback: Callable[[object], object] | None = None
         self.timeout = QTimer(self, singleShot=True)
         self.timeout.timeout.connect(self.expired)
         self.poll = QTimer(self, interval=350)
@@ -80,19 +81,24 @@ class Job(QObject):
         self.failed.emit("Превышено время ожидания. Операция остановлена.")
 
     def process_error(self, error):
-        if self.sender() == self.process and error == QProcess.ProcessError.FailedToStart:
+        if (
+            self.process is not None
+            and self.sender() == self.process
+            and error == QProcess.ProcessError.FailedToStart
+        ):
             message = self.process.errorString()
             self.cleanup()
             self.failed.emit("Не удалось запустить обработчик. " + message)
 
     def complete(self, status, exit_status):
-        if self.sender() != self.process:
+        process, directory, callback = self.process, self.directory, self.callback
+        if process is None or self.sender() != process or directory is None or callback is None:
             return
-        callback = self.callback
         try:
-            result = Path(self.directory.name) / "result.json"
+            result = Path(directory.name) / "result.json"
             if status or exit_status != QProcess.ExitStatus.NormalExit or not result.is_file():
-                details = bytes(self.process.readAllStandardOutput())[-1500:].decode("utf-8", "replace")
+                tail = process.readAllStandardOutput().right(1500)
+                details = bytes(tail.data()).decode("utf-8", "replace")
                 raise ValueError(f"Обработчик завершился с кодом 0x{status & 0xFFFFFFFF:08X}.\n{details}")
             payload = json.loads(result.read_bytes())
         except (OSError, ValueError) as exc:

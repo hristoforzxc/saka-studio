@@ -1,11 +1,15 @@
 """A bounded basic-block view over decoded bytes, with direct edges only."""
 
+import itertools
 from collections import defaultdict
-from PySide6.QtCore import Qt, QRectF, QPointF, Signal
-from PySide6.QtGui import QPainter, QPainterPath, QPen, QBrush, QPolygonF, QFontMetrics
-from PySide6.QtWidgets import QGraphicsScene, QGraphicsView, QGraphicsItem, QMenu
+from collections.abc import Callable
+
+from PySide6.QtCore import QPointF, QRectF, Qt, Signal
+from PySide6.QtGui import QBrush, QFontMetrics, QPainter, QPainterPath, QPen, QPolygonF
+from PySide6.QtWidgets import QGraphicsItem, QGraphicsScene, QGraphicsView, QMenu
+
 from colors import paint
-from widgets import mono, identify
+from widgets import identify, mono
 
 
 def block_map(rows, selected, bounds=None, limit=120):
@@ -50,7 +54,7 @@ def block_map(rows, selected, bounds=None, limit=120):
         if r[6] in ("branch", "jump") and r[9] == "code" and r[8] in offsets:
             leaders.add(offsets[r[8]])
     breaks = sorted(leaders) + [len(rows)]
-    blocks = [rows[a:b] for a, b in zip(breaks, breaks[1:])]
+    blocks = [rows[a:b] for a, b in itertools.pairwise(breaks)]
     nodes = {block[0][0]: i for i, block in enumerate(blocks)}
     edges = []
     for i, block in enumerate(blocks):
@@ -92,7 +96,7 @@ class Block(QGraphicsItem):
         e.accept()
 
     def paint(self, p, option, widget=None):
-        selected = any(self.owner.pos == r[0] for r in self.lines)
+        selected = any(self.owner.selected_offset == r[0] for r in self.lines)
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(paint("codeBg"))
         p.drawRect(0, 0, self.w, self.h)
@@ -109,7 +113,7 @@ class Block(QGraphicsItem):
         fm = p.fontMetrics()
         for i, r in enumerate(self.lines):
             y = 26 + self.owner.line * i
-            if r[0] == self.owner.pos:
+            if r[0] == self.owner.selected_offset:
                 p.fillRect(1, y, self.w - 2, self.owner.line, paint("selectedCode"))
                 p.fillRect(1, y, 3, self.owner.line, paint("hot"))
             baseline = y + (self.owner.line - fm.height()) // 2 + fm.ascent()
@@ -148,7 +152,7 @@ class Flow(QGraphicsView):
         self.bold.setBold(True)
         self.line = max(18, QFontMetrics(self.font_code).height() + 2)
         self.nodes = {}
-        self.pos = -1
+        self.selected_offset = -1
         self.names = {}
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
 
@@ -156,7 +160,7 @@ class Flow(QGraphicsView):
         self.nodes.clear()
         self.canvas.clear()
         self.resetTransform()
-        self.pos = -1
+        self.selected_offset = -1
 
     def build(self, rows, index, bounds, names):
         self.reset()
@@ -171,7 +175,7 @@ class Flow(QGraphicsView):
         for i, j, t in edges:
             if i < j:
                 incoming[j].append(i)
-        levels = defaultdict(list)
+        levels: defaultdict[int, list[int]] = defaultdict(list)
         for i in range(len(blocks)):
             if incoming[i]:
                 depth[i] = max(depth[src] for src in incoming[i]) + 1
@@ -226,8 +230,8 @@ class Flow(QGraphicsView):
     def select(self, pos, center=False):
         if pos not in self.nodes:
             return False
-        old = self.nodes.get(self.pos)
-        self.pos = pos
+        old = self.nodes.get(self.selected_offset)
+        self.selected_offset = pos
         node, i = self.nodes[pos]
         node.update()
         if old:
@@ -258,12 +262,12 @@ class Flow(QGraphicsView):
         if key in (Qt.Key.Key_Down, Qt.Key.Key_Up) and self.nodes:
             positions = list(self.nodes)
             positions.sort()
-            index = positions.index(self.pos) if self.pos in self.nodes else 0
+            index = positions.index(self.selected_offset) if self.selected_offset in self.nodes else 0
             index = min(len(positions) - 1, max(0, index + (1 if key == Qt.Key.Key_Down else -1)))
             self.chosen.emit(positions[index])
             self.select(positions[index], True)
             return
-        actions = {
+        actions: dict[Qt.Key, Callable[[], object]] = {
             Qt.Key.Key_Space: self.linear.emit,
             Qt.Key.Key_X: self.refs.emit,
             Qt.Key.Key_0: self.fit,

@@ -2,6 +2,7 @@
 
 import itertools
 import json
+import logging
 import mmap
 import os
 import struct
@@ -11,6 +12,45 @@ from pathlib import Path
 
 MIB = 1024 * 1024
 MAX_ROWS = 50000
+
+logger = logging.getLogger(__name__)
+_READER_ERRORS = (
+    OSError, ValueError, EOFError, LookupError, ImportError, RuntimeError,
+    ArithmeticError, struct.error, zipfile.BadZipFile,
+)
+
+
+@contextmanager
+def optional_reader(report, warning, limit):
+    """Preserve the base report if a secondary reader cannot finish."""
+    try:
+        yield
+    except _READER_ERRORS as exc:
+        reason = str(exc) or type(exc).__name__
+    except Exception as exc:
+        # Third-party readers can raise their own exceptions. Retain a traceback.
+        logger.exception("Unexpected error in a secondary reader")
+        reason = str(exc) or type(exc).__name__
+    else:
+        return
+    report["warnings"].append(warning + reason[:limit])
+
+
+@contextmanager
+def worker_result(request_file, *, default=None):
+    """Deliver a single JSON reply, including request and serialization failures."""
+    output: dict[str, object] = {}
+    try:
+        yield output
+        body = json.dumps(output, ensure_ascii=False, default=default)
+    except (*_READER_ERRORS, TypeError) as exc:
+        body = json.dumps({"error": str(exc) or type(exc).__name__})
+    except Exception as exc:
+        logger.exception("Unexpected worker failure")
+        body = json.dumps({"error": str(exc) or type(exc).__name__})
+    Path(request_file).with_name("result.json").write_text(
+        body, encoding="utf-8", errors="backslashreplace"
+    )
 
 
 def stamp(handle):
@@ -76,6 +116,8 @@ def dotnet(report, path):
     try:
         if not pe.net or not pe.net.mdtables or not pe.net.mdtables.TypeDef:
             return
+        if pe.net.metadata is None:
+            raise ValueError("Отсутствует заголовок метаданных CLR.")
         report["meta"]["CLR"] = short(pe.net.metadata.struct.Version.decode("ascii", "replace"))
         for definition in pe.net.mdtables.TypeDef:
             prefix = f"{definition.TypeNamespace}.{definition.TypeName}".strip(".")
@@ -99,6 +141,7 @@ def native(report, path, data):
 
     lief.logging.disable()
     fmt = report["format"]
+    obj: lief.PE.Binary | lief.MachO.Binary | lief.ELF.Binary | None
     # The native Windows path API in some LIEF builds rejects non-ASCII file names.
     with Path(path).open("rb") as stream:
         source = str(path) if str(path).isascii() else stream
@@ -131,7 +174,7 @@ def native(report, path, data):
         arch=arch, bits=bits, endian=header.endianness.name, entry=obj.entrypoint, base=obj.imagebase
     )
     report["meta"]["Тип объекта"] = header.object_type.name
-    if fmt == "PE":
+    if isinstance(obj, lief.PE.Binary):
         report["format"] = "PE32+" if bits == 64 else "PE32"
         if not obj.optional_header.addressof_entrypoint:
             report["entry"] = -1
@@ -170,6 +213,8 @@ def native(report, path, data):
                 break
         if obj.has_exports:
             exports = obj.get_export()
+            if exports is None:
+                raise ValueError("Не удалось прочитать таблицу экспорта PE.")
             for fun in itertools.islice(exports.entries, MAX_ROWS):
                 va = obj.imagebase + fun.address
                 report["symbols"].append(
@@ -185,23 +230,16 @@ def native(report, path, data):
             resources(report, obj.resources)
         if len(obj.data_directories) > 14 and obj.data_directories[14].rva:
             report["format"] += " · .NET"
-            try:
+            with optional_reader(report, "Не удалось прочитать метаданные .NET. ", 200):
                 dotnet(report, path)
-            except Exception as exc:
-                report["warnings"].append("Не удалось прочитать метаданные .NET. " + str(exc)[:200])
     else:
-        for section in itertools.islice(obj.sections, 4096):
-            if fmt == "ELF" and section.type == lief.ELF.Section.TYPE.NOBITS:
-                continue
-            if fmt == "Mach-O" and "ZEROFILL" in section.type.name:
-                continue
-            va = section.virtual_address
-            if fmt == "ELF" and not section.flags & 2:
-                va = -1
-            offset = section.offset + (obj.fat_offset if fmt == "Mach-O" else 0)
-            flags = " ".join(flag.name for flag in section.flags_list)
-            add_region(report, data, section.name, offset, section.size, va, flags)
-        if fmt == "ELF":
+        if isinstance(obj, lief.ELF.Binary):
+            for elf_section in itertools.islice(obj.sections, 4096):
+                if elf_section.type == lief.ELF.Section.TYPE.NOBITS:
+                    continue
+                va = elf_section.virtual_address if elf_section.flags & 2 else -1
+                flags = " ".join(flag.name or str(flag) for flag in elf_section.flags_list)
+                add_region(report, data, elf_section.name, elf_section.offset, elf_section.size, va, flags)
             for seg in obj.segments:
                 if seg.type == lief.ELF.Segment.TYPE.LOAD and seg.file_offset < len(data):
                     report["maps"].append(
@@ -211,13 +249,23 @@ def native(report, path, data):
                             min(seg.physical_size, len(data) - seg.file_offset),
                         )
                     )
+        else:
+            for macho_section in itertools.islice(obj.sections, 4096):
+                if "ZEROFILL" in macho_section.type.name:
+                    continue
+                offset = macho_section.offset + obj.fat_offset
+                flags = " ".join(flag.name or str(flag) for flag in macho_section.flags_list)
+                add_region(
+                    report, data, macho_section.name, offset, macho_section.size,
+                    macho_section.virtual_address, flags,
+                )
         for kind, items in [
             ("Импорт", abstract.imported_functions),
             ("Экспорт", abstract.exported_functions),
         ]:
-            for fun in itertools.islice(items, MAX_ROWS):
-                va = fun.address if fun.address else -1
-                report["symbols"].append((kind, "", short(fun.name), va, to_offset(report, va)))
+            for function in itertools.islice(items, MAX_ROWS):
+                va = function.address if function.address else -1
+                report["symbols"].append((kind, "", short(function.name), va, to_offset(report, va)))
         report["meta"]["Библиотеки"] = ", ".join(map(str, itertools.islice(abstract.libraries, 120))) or "—"
     if fmt in ("ELF", "Mach-O"):
         # LIEF exposes LC_FUNCTION_STARTS entries relative to the Mach-O image base.
@@ -353,7 +401,7 @@ def analyze(path, data, version):
     if report["format"] == "DEX":
         report["meta"]["Версия DEX"] = data[4:7].decode("ascii", "replace")
     if len(data) <= 512 * MIB:
-        try:
+        with optional_reader(report, "Разбор структуры прерван. ", 300):
             if native_type in ("ELF", "PE", "Mach-O"):
                 # Keep the validated Sakust header if the independent extended reader cannot continue.
                 extended = dict(
@@ -376,8 +424,6 @@ def analyze(path, data, version):
                 from formats import parse_structure
 
                 parse_structure(report, data)
-        except Exception as problem:
-            report["warnings"].append("Разбор структуры прерван. " + str(problem)[:300])
     elif native_type in (
         "ELF",
         "PE",
@@ -474,7 +520,7 @@ def disassemble(data, report, offset, arch, big_endian=False, raw_base=0):
                     target = immediate[-1] & ((1 << 64) - 1)
                     ref = "code"
             if family == cs.CS_ARCH_X86:
-                from capstone.x86_const import X86_REG_RIP, X86_REG_EIP, X86_OP_MEM
+                from capstone.x86_const import X86_OP_MEM, X86_REG_EIP, X86_REG_RIP
 
                 for op in ins.operands:
                     if op.type != X86_OP_MEM:
@@ -525,8 +571,8 @@ def cil(data, pos):
 
 
 def worker(request_file):
-    request = json.loads(Path(request_file).read_text(encoding="utf8"))
-    try:
+    with worker_result(request_file) as output:
+        request = json.loads(Path(request_file).read_text(encoding="utf8"))
         with binary(request["file"]) as (data, version):
             if "stamp" in request and version != request["stamp"]:
                 raise ValueError("Файл изменился. Откройте его заново.")
@@ -576,9 +622,4 @@ def worker(request_file):
                 result = run_module(request, Path(request_file).parent)
             else:
                 raise ValueError("Неизвестная операция.")
-        output = {"value": result}
-    except Exception as exc:
-        output = {"error": str(exc) or type(exc).__name__}
-    Path(request_file).with_name("result.json").write_text(
-        json.dumps(output, ensure_ascii=True), encoding="ascii"
-    )
+        output["value"] = result

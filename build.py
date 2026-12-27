@@ -19,7 +19,7 @@ WHEEL_SHA256 = "500bd58c7bf7e584a8435adccbd763a0b918d5c12b08d74ff50fd79b2915458b
 def build_environment(out):
     env = os.environ.copy()
     spec = find_spec("PyInstaller")
-    if spec:
+    if spec and spec.origin:
         loader = Path(spec.origin).parent.parent / BOOTLOADER
         if loader.is_file() and hashlib.sha256(loader.read_bytes()).hexdigest() == BOOTLOADER_SHA256:
             return env

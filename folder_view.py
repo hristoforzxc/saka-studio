@@ -11,7 +11,20 @@ from folder_diff import PARTIAL_WARNING
 from project_core import checked_path, local_path
 from project_io import csv_bytes
 from project_view import STATUS, squeezed
-from widgets import ACCENT, BLUE, DIM, FilterTable, Table, button, column, combo, field, label, number, row
+from widgets import (
+    ACCENT,
+    BLUE,
+    DIM,
+    FilterTable,
+    Table,
+    button,
+    column,
+    combo,
+    field,
+    label,
+    number,
+    row,
+)
 
 TYPES = {
     "changed": "Изменённые",
@@ -185,7 +198,7 @@ class FolderView(QWidget):
         )
 
     def save(self, filename):
-        if not self.result:
+        if not self.result or not self.roots:
             raise ValueError("Сначала сравните папки.")
         target = local_path(filename)
         if any(target.resolve().is_relative_to(root.resolve()) for root in self.roots):

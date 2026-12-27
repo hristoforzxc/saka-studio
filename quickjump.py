@@ -1,11 +1,13 @@
 """Keyboard-first, local navigation over the indices of the open file."""
 
 import re
+
 from PySide6.QtCore import QEvent, Qt, QTimer
-from PySide6.QtWidgets import QDialog, QAbstractItemView
-from analysis import address, ARCHITECTURES
+from PySide6.QtWidgets import QAbstractItemView, QDialog
+
+from analysis import ARCHITECTURES, address
 from inspector import resolve_position
-from widgets import column, field, label, Table, row, button, number
+from widgets import Table, button, column, field, label, number, row
 
 
 def matches(host, text, limit=300):

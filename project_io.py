@@ -6,7 +6,7 @@ import json
 import os
 import re
 from collections import defaultdict
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 from project_core import (
     MAX_FILES,
@@ -18,6 +18,7 @@ from project_core import (
 
 SCHEMA = "saka-studio-project"
 VERSION = 1
+PORTABLE_VERSION = 2
 MAX_SNAPSHOT_BYTES = 32 * 1024**2
 _FIELDS = {"path", "size", "mtime_ns", "sha256", "kind"}
 _FORMULA = re.compile(r"^[\s\x00-\x1f\ufeff\u200b]*[=+@\-＝＋＠－]")
@@ -35,27 +36,46 @@ def _path(value):
     return str(local_path(value))
 
 
-def _validate(paths, files):
+def _member(value: str) -> str:
+    """Accept only canonical slash-separated names, without touching the filesystem."""
+    error = "В переносимом снимке нужен относительный путь внутри одной папки."
+    if not isinstance(value, str) or not 1 <= len(value) <= MAX_PATH_CHARS:
+        raise ValueError(error)
+    value.encode("utf-8")
+    if re.search(r'[\x00-\x1f<>:"\\|?*]', value):
+        raise ValueError(error)
+    for part in value.split("/"):
+        if not part or part.endswith((".", " ")) or PureWindowsPath(part).is_reserved():
+            raise ValueError(error)
+    return value
+
+
+def _validate(paths, files, *, portable=False):
     if not isinstance(paths, (list, tuple)) or len(paths) > MAX_SOURCES:
         raise ValueError(f"Ожидается список не более чем из {MAX_SOURCES} источников.")
     if not isinstance(files, (list, tuple)) or len(files) > MAX_FILES:
         raise ValueError(f"Ожидается список не более чем из {MAX_FILES} файлов.")
     sources = {}
-    for value in paths:
-        source = _path(value)
-        sources.setdefault(os.path.normcase(source), source)
+    if portable:
+        if paths != ["."]:
+            raise ValueError("У переносимого снимка должна быть одна относительная корневая папка.")
+        sources["."] = "."
+    else:
+        for value in paths:
+            source = _path(value)
+            sources.setdefault(os.path.normcase(source), source)
 
     entries = {}
     for index, row in enumerate(files, 1):
         error = f"Некорректная запись файла № {index} в проекте."
         if not isinstance(row, dict) or row.keys() != _FIELDS:
             raise ValueError(error)
-        path = _path(row["path"])
+        path = _member(row["path"]) if portable else _path(row["path"])
         key = os.path.normcase(path)
         if key in entries:
             raise ValueError(f"Путь файла № {index} повторяется в проекте.")
         parent = key
-        while parent not in sources:
+        while not portable and parent not in sources:
             parent, name = os.path.split(parent)
             if not name:
                 raise ValueError(f"Файл № {index} находится вне источников проекта.")
@@ -74,11 +94,19 @@ def _validate(paths, files):
     return {"paths": list(sources.values()), "files": list(entries.values())}
 
 
-def dump_project(paths, files, *, partial=False) -> bytes:
+def dump_project(paths, files, *, partial=False, portable=False) -> bytes:
     """Serialize a snapshot without including file contents or application settings."""
     if type(partial) is not bool:
         raise ValueError("Признак неполного проекта должен быть логическим.")
-    document = {"schema": SCHEMA, "version": VERSION, **_validate(paths, files)}
+    snapshot = _validate(paths, files)
+    if portable:
+        if len(paths) != 1 or not checked_path(paths[0]).is_dir():
+            raise ValueError("Для переносимого снимка выберите одну папку проекта.")
+        root = Path(snapshot["paths"][0])
+        snapshot["paths"] = ["."]
+        for row in snapshot["files"]:
+            row["path"] = _member(Path(row["path"]).relative_to(root).as_posix())
+    document = {"schema": SCHEMA, "version": PORTABLE_VERSION if portable else VERSION, **snapshot}
     if partial:
         document["partial"] = True
     data = json.dumps(document, ensure_ascii=False, indent=2).encode("utf-8")
@@ -94,8 +122,8 @@ def _unique_keys(pairs):
     return obj
 
 
-def load_project(path: str) -> dict:
-    """Read just the selected snapshot. Refreshing its sources is a separate operation."""
+def read_project(path: str | Path) -> dict:
+    """Read only snapshot metadata. Portable paths stay unbound for offline comparisons."""
     with checked_path(path).open("rb") as stream:
         data = stream.read(MAX_SNAPSHOT_BYTES + 1)
     if len(data) > MAX_SNAPSHOT_BYTES:
@@ -106,15 +134,43 @@ def load_project(path: str) -> dict:
         raise ValueError("Некорректный JSON проекта. Требуется UTF-8.") from exc
     if not isinstance(obj, dict) or obj.keys() - {"partial"} != {"schema", "version", "paths", "files"}:
         raise ValueError("Неверная структура проекта.")
-    if obj["schema"] != SCHEMA or type(obj["version"]) is not int or obj["version"] != VERSION:
+    version = obj["version"]
+    if obj["schema"] != SCHEMA or type(version) is not int or version not in (VERSION, PORTABLE_VERSION):
         raise ValueError("Неизвестный формат или версия проекта.")
     partial = obj.get("partial", False)
     if type(partial) is not bool:
         raise ValueError("Признак неполного проекта должен быть логическим.")
-    result = _validate(obj["paths"], obj["files"])
+    portable = version == PORTABLE_VERSION
+    result = _validate(obj["paths"], obj["files"], portable=portable)
+    if portable:
+        result["portable"] = True
     if partial:
         result["partial"] = True
     return result
+
+
+def bind_project(snapshot: dict, root: str | Path) -> dict:
+    """Map validated relative names onto a directory explicitly chosen by the user."""
+    if not snapshot.get("portable"):
+        raise ValueError("Папку можно указать только для переносимого снимка.")
+    base = checked_path(root)
+    if not base.is_dir():
+        raise ValueError("Выберите папку с файлами переносимого снимка.")
+    files = [{**row, "path": str(base / _member(row["path"]))} for row in snapshot["files"]]
+    bound = _validate([str(base)], files)
+    if snapshot.get("partial"):
+        bound["partial"] = True
+    return bound
+
+
+def load_project(path: str | Path, *, root: str | Path | None = None) -> dict:
+    """Return absolute project paths. Never infer a base from cwd or the .saka location."""
+    snapshot = read_project(path)
+    if root is not None:
+        return bind_project(snapshot, root)
+    if snapshot.get("portable"):
+        raise ValueError("Для переносимого снимка укажите папку с исходными файлами.")
+    return snapshot
 
 
 def _fingerprint(row):

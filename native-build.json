@@ -1,0 +1,75 @@
+{
+  "schema": 1,
+  "version": "2026.12.27.2",
+  "target": "windows-x64",
+  "python": "3.12.7",
+  "pyinstaller": "6.22.3",
+  "compiler": {
+    "repository": "hristoforzxc/Sakust",
+    "commit": "3b8cbb0f43ba4293e5d09aa0a6e2c435ac6c7f73",
+    "package": "sakust",
+    "git_tree": "6d4a866411126845f1d6ee676a972ee38ea2b304",
+    "version": "0.3.0",
+    "files": 87,
+    "manifest_sha256": "863e512e92df3b419eeae20c295e661a549f00abf368df9e53fa6e1848af3158"
+  },
+  "toolchain": {
+    "msvc": "14.44.35207",
+    "sdk": "10.0.26100.0",
+    "cl.exe": "19.44.35229.0",
+    "link.exe": "14.44.35229.0",
+    "sha256": {
+      "cl.exe": "fe251ef50a1545b1b0835ee17b1e785459712b38d79e45b5c1d3d28970a36619",
+      "link.exe": "a364af801a8539e4324d9489313dbf001d959128451fc99a27b24676bbac058f",
+      "c1.dll": "6176d88c3e682f64ef960e29ecde0ff431785da664eba854e571e280dba6604b",
+      "c2.dll": "b057a18570f712ffb535e227825a291706620f3337e5b13d896d6586fb6b3cec"
+    }
+  },
+  "environment": {
+    "CL": "/Brepro",
+    "LINK": "/Brepro",
+    "PYTHONHASHSEED": "0",
+    "PYTHONNOUSERSITE": "1",
+    "PYTHONDONTWRITEBYTECODE": "1",
+    "PYTHONUTF8": "1"
+  },
+  "command": [
+    "python",
+    "-X",
+    "utf8",
+    "build_native.py",
+    "../Sakust",
+    "--demo"
+  ],
+  "inputs_sha256": {
+    "app_info.py": "8d0e8625accda23b0675a6b20d564a424acd3cf844a87cfd2a208079e81fb666",
+    "build_native.py": "ca52781434259ac4f3f2bf811add43be6c12d41224a150df4777fda88f62552f",
+    "saka.ico": "264c5a6b392a55e1880f54b2e01fa16a35cd145c75151ba2088c70fb7d918db1",
+    "sakust-src/demo.sak": "6ab8c96cd8d15834ce1d612eaf039626828ecd53806dc3853697dba95cca736a",
+    "sakust-src/detect.sak": "66599186a5c29992a8f90733d06fa794b7b5b8f5b3b8ff3abf3149ad83bb8bcd",
+    "sakust-src/fileops.sak": "33c644543d4a5f5d7e230ec65af83556ad90ecaf07267f423bd91ffdd647e847",
+    "sakust-src/headers.sak": "c4984a60f44f3ede928645e0c21aee7655130e0fda8f749cd0c1de86ad07f97a",
+    "sakust-src/model.sak": "64f5fa758b7d817881a6980576df921ab47ebdee834173e543f30eaacca39379",
+    "sakust-src/neoncore.sak": "af24feaae6c2f269b1f42652a861baab0243eff9cc4888da6d2cda3e7c0dedba",
+    "sakust-src/platform.c": "1a97b0e574d1ef3f964aa29c989219863a1ff0a85d084f79aa5f8fb80445d73a",
+    "sakust-src/sakacli.sak": "12a963e48c45e00521e812bceb395aa348e50a397c270521150b0edfcb44f878",
+    "sakust-src/scan.sak": "3e4d15011ff3ad29a5760ec4caeee352fbb31f3ce33c75195af2ae6018a482ad",
+    "sakust-src/stringindex.sak": "3b93633e13d10f5aa67ae8ea1671232d50958aa400dc7454e4095c7499b24242",
+    "win_resources.py": "43013693a982f3a20dbabd2b3455b3d751718d4ac26271150fc8b33656eaeed1"
+  },
+  "outputs_sha256": {
+    "neoncore.dll": "d1e09a9935ec9ade9e5f802d91dbd1d5c090e071339a1d2825f3754055edfae4",
+    "neoncore.py": "18d6f71976f90c14b8a70e501bf4d4fd5767f1994bb0bdf7fb73e85c746f3cab",
+    "neoncore.h": "c92463f438ec9b12a9b503f32b77d5def766ece19c12a180246df22e7ec585c3",
+    "neoncore.lib": "5532406f9386ecedccaec248c2d035524e256a5791059da792b924d1f149ba80",
+    "demo.sample": "299946fed00af02095cb7c07e32f340fcc3f414489dc1bdf7df87f369bb4686b",
+    "build/dist/SakaCLI.exe": "252921913c7c7c5dbc8a976ea99121ca4fff0fc49ba0c94689a0994e3517a6e7"
+  },
+  "verification": {
+    "independent_builds_on_same_host": 3,
+    "identical_files_per_build": 6,
+    "sakust_tests_per_build": 3,
+    "test_core": 8,
+    "readme_cli_examples": 5
+  }
+}

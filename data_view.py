@@ -5,6 +5,7 @@ import io
 import json
 import re
 from collections import Counter
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from xml.parsers import expat
 
@@ -106,7 +107,7 @@ def detect_delimiter(text):
     sample = text[:8192]
 
     def score(separator):
-        widths = Counter()
+        widths: Counter[int] = Counter()
         try:
             records = csv.reader(io.StringIO(sample, newline=""), delimiter=separator, strict=True)
             for index, values in enumerate(records):
@@ -176,7 +177,9 @@ def json_rows(text, codec, base, prefix="$"):
 
     def skip():
         nonlocal pos
-        pos = spaces(text, pos).end()
+        match = spaces(text, pos)
+        if match is not None:
+            pos = match.end()
 
     def take(ch):
         nonlocal pos
@@ -251,7 +254,8 @@ def json_lines(text, codec, base):
 
 def xml_rows(text, codec, base):
     parser = expat.ParserCreate()
-    rows, stack = [], []
+    rows: list[tuple[int, str, str, str, int]] = []
+    stack: list[tuple[str, Counter[str], int, list[str]]] = []
     source = text.encode("utf-8")
     previous = 0
 
@@ -327,14 +331,16 @@ def read_rows(text, encoding, base, mode, truncated=False, *, delimiter=None, fi
                         names = item[2:-1]
                         break
         else:
-            source = {
+            readers: dict[str, Callable[[str, str, int], Iterable[tuple[str | int, ...]]]] = {
                 "Текст": text_rows,
                 "JSON": json_rows,
                 "JSONL": json_lines,
                 "XML": xml_rows,
                 "INI": ini_rows,
-            }[mode](text, codec, base)
-        records, width = [], len(names)
+            }
+            source = readers[mode](text, codec, base)
+        records: list[tuple[str | int, ...]] = []
+        width = len(names)
         for item in source:
             next_width = max(width, len(item) - 3)
             if len(records) >= MAX_ROWS or (tab and (len(records) + 1) * next_width > MAX_CELLS):

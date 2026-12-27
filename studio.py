@@ -7,25 +7,24 @@ import tempfile
 from collections import deque
 from pathlib import Path
 
-from analysis import MIB, ARCHITECTURES, address, human, to_va
-from app_info import NAME, PREVIOUS
-from engines import FILES, MODULES, ready
-from inspector import HexPage, resolve_position
-from codeview import CodePage
-from workbench import Workbench, PAGES, GENERAL, DEMO
-from jobs import Job
-from project_view import ProjectView
-from folder_view import FolderView
-from data_view import DataView
-from pages import Differences, Home, Managed, Overview
 from PySide6.QtCore import QFile, QSettings, QStandardPaths, QTimer
 from PySide6.QtWidgets import (
     QApplication,
     QDialog,
     QFileDialog,
     QInputDialog,
-    QMainWindow,
 )
+
+from analysis import ARCHITECTURES, MIB, address, human, to_va
+from app_info import NAME, PREVIOUS
+from codeview import CodePage
+from data_view import DataView
+from engines import FILES, MODULES, ready
+from folder_view import FolderView
+from inspector import HexPage, resolve_position
+from jobs import Job
+from pages import Differences, Home, Managed, Overview
+from project_view import ProjectView
 from reports import html_report, json_report, prepare, write_file
 from tool_views import CatalogPage, ModulePage, SettingsPage
 from widgets import (
@@ -44,6 +43,7 @@ from widgets import (
     number,
     row,
 )
+from workbench import DEMO, GENERAL, PAGES, Workbench
 
 
 def profile_path(root):
@@ -60,7 +60,7 @@ def profile_path(root):
     return current
 
 
-class Studio(Workbench, QMainWindow):
+class Studio(Workbench):
     def __init__(self, settings_file=None):
         super().__init__()
         identify(self, "sakaStudio", NAME)
@@ -84,8 +84,8 @@ class Studio(Workbench, QMainWindow):
         self.position = 0
         self.current = "home"
         self.notes_data = []
-        self.back_stack = deque(maxlen=100)
-        self.forward_stack = deque(maxlen=100)
+        self.back_stack: deque[tuple[str, int]] = deque(maxlen=100)
+        self.forward_stack: deque[tuple[str, int]] = deque(maxlen=100)
         self.job = Job(self)
         self.discovery = Job(self)
         self.job.activity.connect(self.busy)
@@ -119,16 +119,16 @@ class Studio(Workbench, QMainWindow):
             self.alert("Не удалось записать настройки в профиль Windows.")
 
     def build_pages(self):
-        self.project = ProjectView(self)
+        self.project: ProjectView = ProjectView(self)
         self.folders = FolderView(self)
         self.data_view = DataView(self)
         self.data_view.mode.currentIndexChanged.connect(self.navigator.update_text_index)
         self.data_view.encoding.currentIndexChanged.connect(self.navigator.update_text_index)
         self.data_view.table_options_changed.connect(self.navigator.update_text_index)
-        self.home = Home(self)
+        self.home: Home = Home(self)
         self.overview = Overview(self)
         self.hex = HexPage(self)
-        self.code = CodePage(self)
+        self.code: CodePage = CodePage(self)
         self.fields = FilterTable(
             Table(
                 "fields",
@@ -202,7 +202,7 @@ class Studio(Workbench, QMainWindow):
                 button("Удалить", self.remove_note, name="removeNote"),
             ],
         )
-        self.modules = ModulePage(self)
+        self.modules: ModulePage = ModulePage(self)
         self.catalog = CatalogPage(self)
         self.settings_page = SettingsPage(self)
         for key in PAGES:
@@ -407,7 +407,7 @@ class Studio(Workbench, QMainWindow):
         if va >= 0:
             text += "    VA  " + address(va)
         self.location.setText(text)
-        self.band.pos = offset
+        self.band.file_offset = offset
         self.band.update()
         self.navigator.follow(offset)
         if from_dump:
@@ -884,7 +884,7 @@ class Studio(Workbench, QMainWindow):
                 raise ValueError("SHA-256 не совпадает с открытым файлом. Разметка не изменена.")
             marks, aliases = data.get("bookmarks", []), data.get("aliases", {})
             if not isinstance(marks, list) or not isinstance(aliases, dict):
-                raise ValueError(f"Неверный формат разметки {NAME}.")
+                raise TypeError(f"Неверный формат разметки {NAME}.")
             new_notes, new_names = {}, {}
             for mark in marks:
                 if (
@@ -905,7 +905,7 @@ class Studio(Workbench, QMainWindow):
                 ):
                     raise ValueError("Неверное имя или смещение в разметке.")
                 new_names[str(int(key))] = value
-        except (OSError, ValueError, RecursionError) as problem:
+        except (OSError, TypeError, ValueError, RecursionError) as problem:
             self.alert(str(problem))
             return
         known = dict(self.notes_data)
@@ -926,7 +926,7 @@ class Studio(Workbench, QMainWindow):
         record = {
             "sha256": self.report["sha256"],
             "aliases": self.navigator.aliases,
-            "bookmarks": [dict(offset=k, note=v) for k, v in self.notes_data],
+            "bookmarks": [{"offset": k, "note": v} for k, v in self.notes_data],
         }
         return json_report(record)
 
@@ -967,10 +967,11 @@ class Studio(Workbench, QMainWindow):
         if tables and self.current not in GENERAL:
             menu.addSeparator()
             for table in tables:
-                menu.addAction(
-                    f"CSV · {table.grid.headers[0]}…",
-                    lambda checked=False, target=table: self.export_csv(target),
-                )
+
+                def save_table(checked=False, target=table):
+                    self.export_csv(target)
+
+                menu.addAction(f"CSV · {table.grid.headers[0]}…", save_table)
         if self.current == "modules" and self.modules.stack.currentIndex() == 1:
             menu.addSeparator()
             menu.addAction("Текст выбранного результата…", self.modules.save)

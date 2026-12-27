@@ -6,11 +6,17 @@ from datetime import datetime
 from pathlib import Path
 
 from PySide6.QtCore import QSignalBlocker, Qt
-from PySide6.QtWidgets import QApplication, QFileDialog, QTabWidget, QWidget, QSizePolicy
+from PySide6.QtWidgets import (
+    QApplication,
+    QFileDialog,
+    QSizePolicy,
+    QTabWidget,
+    QWidget,
+)
 
 from analysis import address, human
 from project_core import MAX_SOURCES, MODES, checked_path, local_path, search_bytes
-from project_io import changes, csv_bytes, dump_project, load_project
+from project_io import bind_project, changes, csv_bytes, dump_project, read_project
 from reports import write_file
 from widgets import (
     ACCENT,
@@ -29,6 +35,8 @@ from widgets import (
 )
 
 PROJECT_FILTER = "Снимок saka studio (*.saka)"
+LOCAL_FILTER = "Локальный снимок с полными путями (*.saka)"
+PORTABLE_FILTER = "Переносимый снимок одной папки (*.saka)"
 STATUS = {"added": "Добавлен", "removed": "Удалён", "renamed": "Переименован", "changed": "Изменён"}
 
 
@@ -49,6 +57,7 @@ class ProjectView(QWidget):
     def __init__(self, host):
         super().__init__()
         self.host = host
+        self.base: Path | None = None
         self.paths, self.files = [], []
         self.index = {}
         self.issues = []
@@ -84,7 +93,7 @@ class ProjectView(QWidget):
             "Сохранить…",
             self.save_dialog,
             "save",
-            tip="Сохранить список путей и SHA-256 без содержимого · Ctrl+S",
+            tip="Сохранить локальный или переносимый снимок без содержимого файлов · Ctrl+S",
             name="projectSave",
         )
         top.addWidget(self.save_btn)
@@ -97,13 +106,13 @@ class ProjectView(QWidget):
         self.mode = combo(MODES, "projectEncoding", "Кодировка или HEX")
         self.mode.setFixedWidth(115)
         self.query = field("Точный поиск по содержимому файлов  ·  Ctrl+Shift+F", "projectQuery")
-        self.query.returnPressed.connect(self.find)
+        self.query.returnPressed.connect(self.search_project)
         self.scope = combo(
             ["Весь проект", "По фильтру", "Выделенные"], "projectScope", "Область поиска на вкладке «Файлы»"
         )
         self.scope.setFixedWidth(135)
         self.find_btn = button(
-            "Найти", self.find, "search", "tinted", "Поиск с учётом регистра · Enter", "projectFind"
+            "Найти", self.search_project, "search", "tinted", "Поиск с учётом регистра · Enter", "projectFind"
         )
         find.addWidget(self.mode)
         find.addWidget(self.query, 1)
@@ -277,6 +286,7 @@ class ProjectView(QWidget):
                 result["errors"],
                 result["truncated"],
                 self.source_file if compare else None,
+                portable=self.portable if compare else False,
             )
             if before is not None:
                 self.show_changes(before, "До обновления", baseline)
@@ -296,9 +306,10 @@ class ProjectView(QWidget):
         self.scope.setCurrentIndex(0)
         self.set_data([], [], [], False, None)
 
-    def set_data(self, paths, files, errors, truncated, source_file):
+    def set_data(self, paths, files, errors, truncated, source_file, *, portable=False):
         self.paths, self.files, self.issues = paths, files, list(errors)
         self.source_file = source_file
+        self.portable = portable
         self.partial = bool(errors or truncated)
         self.index = {f["path"]: f for f in files}
         self.copies = Counter(f["sha256"] for f in files)
@@ -323,7 +334,7 @@ class ProjectView(QWidget):
         self.diff_btn.setEnabled(bool(paths))
         with QSignalBlocker(self.by_kind), QSignalBlocker(self.by_copy):
             self.by_kind.clear()
-            self.by_kind.addItems(["Все форматы", *sorted(set(f["kind"] for f in files))])
+            self.by_kind.addItems(["Все форматы", *sorted({f["kind"] for f in files})])
             self.by_copy.setCurrentIndex(0)
         self.inventory.search.clear()
         self.inventory.timer.stop()
@@ -390,7 +401,7 @@ class ProjectView(QWidget):
         else:
             self.clear()
 
-    def find(self):
+    def search_project(self):
         mode, query = self.mode.currentText(), self.query.text()
         try:
             search_bytes(query, mode)
@@ -437,7 +448,7 @@ class ProjectView(QWidget):
         except (OSError, ValueError) as exc:
             self.host.alert(str(exc))
             return
-        self.host.open_path(filename, **options)
+        self.host.open_path(filename, expected_hash=self.index[path]["sha256"], **options)
 
     def open_hit(self, item):
         self.open_file(
@@ -445,7 +456,6 @@ class ProjectView(QWidget):
             page="hex",
             position=item[1],
             length=item[2],
-            expected_hash=self.index[item[-1]]["sha256"],
         )
 
     def open_change(self, item):
@@ -464,7 +474,9 @@ class ProjectView(QWidget):
             except (OSError, ValueError) as exc:
                 self.host.alert(str(exc))
                 return
-            self.open_file(rows[0][-1], compare_with=other)
+            self.open_file(
+                rows[0][-1], compare_with=other, expected_other_hash=self.index[rows[1][-1]]["sha256"]
+            )
 
     def show_changes(self, old, caption, incomplete=False):
         partial = self.partial or incomplete
@@ -499,7 +511,9 @@ class ProjectView(QWidget):
         path, _ = QFileDialog.getOpenFileName(self, "Выберите более ранний снимок", "", PROJECT_FILTER)
         if path:
             try:
-                old = load_project(path)
+                old = self.read_snapshot(path)
+                if old is None:
+                    return
                 self.show_changes(old["files"], Path(path).name, old.get("partial", False))
                 self.host.notice.hide()
             except (ValueError, OSError) as exc:
@@ -510,9 +524,20 @@ class ProjectView(QWidget):
         if path:
             self.load_snapshot(path)
 
+    def read_snapshot(self, path):
+        snapshot = read_project(path)
+        if not snapshot.get("portable"):
+            return snapshot
+        root = QFileDialog.getExistingDirectory(self, "Выберите папку с файлами переносимого снимка")
+        if not root:
+            return None
+        return {**bind_project(snapshot, root), "portable": True}
+
     def load_snapshot(self, path):
         try:
-            snapshot = load_project(path)
+            snapshot = self.read_snapshot(path)
+            if snapshot is None:
+                return
         except (ValueError, OSError) as exc:
             self.host.alert(str(exc))
             return
@@ -526,22 +551,30 @@ class ProjectView(QWidget):
             ["Сохранён неполный список файлов."] if snapshot.get("partial") else [],
             bool(snapshot.get("partial")),
             path,
+            portable=snapshot.get("portable", False),
         )
 
     def save_dialog(self):
         if not self.paths:
             self.host.status("Сначала добавьте файлы в проект")
             return
-        filename, _ = QFileDialog.getSaveFileName(
-            self, "Сохранить снимок с локальными путями", "project.saka", PROJECT_FILTER
+        filters = [LOCAL_FILTER, PORTABLE_FILTER]
+        if self.portable:
+            filters.reverse()
+        filename, choice = QFileDialog.getSaveFileName(
+            self, "Сохранить снимок проекта", "project.saka", ";;".join(filters)
         )
         if filename:
-            self.save_snapshot(filename)
+            if choice not in filters:
+                self.host.alert("Выберите тип снимка при сохранении.")
+                return
+            self.save_snapshot(filename, portable=choice == PORTABLE_FILTER)
 
-    def save_snapshot(self, filename):
+    def save_snapshot(self, filename, *, portable=False):
         try:
-            data = dump_project(self.paths, self.files, partial=self.partial)
+            data = dump_project(self.paths, self.files, partial=self.partial, portable=portable)
             self.write(filename, data)
+            self.portable = portable
         except (OSError, ValueError) as exc:
             self.host.alert(str(exc))
 

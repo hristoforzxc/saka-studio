@@ -192,7 +192,7 @@ def _stamp(info):
     return info.st_size, info.st_mtime_ns, info.st_dev, info.st_ino
 
 
-def _blocks(path, initial, digest):
+def _blocks(path, initial, digest, buffer=None):
     """Finish reading the original extent and verify the opened file and its path."""
     changed = "Файл изменился во время чтения. Обновите проект."
     with path.open("rb") as stream:
@@ -200,7 +200,13 @@ def _blocks(path, initial, digest):
             raise ValueError(changed)
         remaining = initial.st_size
         while remaining:
-            block = stream.read(min(remaining, BLOCK_SIZE))
+            count = min(remaining, BLOCK_SIZE)
+            if buffer is None:
+                block = stream.read(count)
+            else:
+                # The scanner consumes each view before advancing the generator.
+                used = stream.readinto(buffer[:count])
+                block = buffer[:used]
             if not block:
                 raise ValueError(changed)
             remaining -= len(block)
@@ -216,6 +222,7 @@ def scan(paths: list[str], progress=None) -> dict:
     """Read each distinct path once, retaining separate names for identical content."""
     batch = _Batch()
     files: list[dict] = []
+    buffer = memoryview(bytearray(BLOCK_SIZE))
     for path, info in _walk(paths, batch):
         if progress:
             progress(len(files), MAX_BYTES - batch.remaining)
@@ -227,7 +234,7 @@ def scan(paths: list[str], progress=None) -> dict:
         try:
             digest = hashlib.sha256()
             header = b""
-            for block in _blocks(path, info, digest):
+            for block in _blocks(path, info, digest, buffer):
                 if len(header) < 4096:
                     header += block[: 4096 - len(header)]
             files.append(

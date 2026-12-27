@@ -1,27 +1,34 @@
 """Exercise the packaged GUI and its workers without displaying windows or editing the user profile."""
 
-from pathlib import Path
 import hashlib
 import json
+import logging
+import shutil
 import sys
 import tempfile
 import time
 import traceback
+from pathlib import Path
 
-from PySide6.QtCore import Qt, QEventLoop
+from PySide6.QtCore import QEventLoop, Qt
+
+logger = logging.getLogger(__name__)
 
 
 def run(app, output=None):
+    import zipfile
+
+    from analysis import to_offset, to_va
     from app_info import NAME
+    from project_io import load_project, read_project
+    from quickjump import QuickJump, matches
+    from reports import html_report, json_report, prepare, write_file
     from studio import Studio, profile_path
     from workbench import DEMO
-    import zipfile
-    from reports import prepare, json_report, html_report, write_file
-    from quickjump import QuickJump, matches
-    from analysis import to_va, to_offset
 
     errors = []
-    result = {"checks": []}
+    checks: list[str] = []
+    result: dict[str, object] = {"checks": checks}
     original = sys.excepthook
 
     def handle(*args):
@@ -30,7 +37,7 @@ def run(app, output=None):
     def verify(value, name):
         if not value:
             raise RuntimeError(name)
-        result["checks"].append(name)
+        checks.append(name)
 
     def jump(text):
         dlg = QuickJump(w)
@@ -41,6 +48,8 @@ def run(app, output=None):
         wait()
 
     def wait():
+        if w is None:
+            raise RuntimeError("No window to process events")
         deadline = time.monotonic() + 120
         cycles = 0
         while cycles < 4 or w.job.process is not None or w.discovery.process is not None:
@@ -190,7 +199,10 @@ def run(app, output=None):
                 verify(w.hex.last_hit == 0, "byte search")
                 w.diff.compare(DEMO)
                 wait()
-                verify(w.diff.data["changed"] == 0 and w.diff.data["count"] == 0, "identical files")
+                verify(
+                    w.diff.data is not None and w.diff.data["changed"] == 0 and w.diff.data["count"] == 0,
+                    "identical files",
+                )
                 data = prepare(
                     w.display_name, dict(report, aliases=w.navigator.aliases), w.notes_data, w.diff
                 )
@@ -242,7 +254,7 @@ def run(app, output=None):
                 wait()
                 jump("запись.txt")
                 verify(
-                    w.path.read_text(encoding="utf8") == "Содержимое" and len(w.parents) == 1,
+                    w.path is not None and w.path.read_text(encoding="utf8") == "Содержимое" and len(w.parents) == 1,
                     "quick archive member",
                 )
                 w.open_parent()
@@ -292,7 +304,7 @@ def run(app, output=None):
                 project.by_copy.setCurrentIndex(1)
                 verify(
                     len(project.inventory.table.grid.rows) == 2
-                    and set(r[3] for r in project.inventory.table.grid.rows) == {2},
+                    and {r[3] for r in project.inventory.table.grid.rows} == {2},
                     "duplicates by content",
                 )
                 from PySide6.QtCore import QItemSelectionModel
@@ -305,7 +317,10 @@ def run(app, output=None):
                 )
                 project.pair_btn.click()
                 wait()
-                verify(w.current == "diff" and w.diff.data["changed"] == 0, "project selection to comparison")
+                verify(
+                    w.current == "diff" and w.diff.data is not None and w.diff.data["changed"] == 0,
+                    "project selection to comparison",
+                )
                 w.history(-1)
                 wait()
                 verify(w.current == "project" and len(project.files) == 3, "return to project")
@@ -367,6 +382,43 @@ def run(app, output=None):
                 snapshot = work / "before.saka"
                 project.save_snapshot(snapshot)
                 wait()
+                portable = work / "portable.saka"
+                project.save_snapshot(portable, portable=True)
+                wait()
+                metadata = read_project(portable)
+                verify(
+                    metadata.get("portable") and project.portable and metadata["paths"] == ["."]
+                    and {item["path"] for item in metadata["files"]} == {"a.txt", "b.txt", "data/настройки.json"},
+                    "portable snapshot with relative paths",
+                )
+                try:
+                    load_project(portable)
+                except ValueError as error:
+                    verify("папку" in str(error), "portable snapshot needs an explicit root")
+                else:
+                    raise RuntimeError("portable snapshot opened without a root")
+                moved = shutil.copytree(folder, work / "Копия проекта")
+                bound = load_project(portable, root=moved)
+                project.set_data(bound["paths"], bound["files"], [], False, portable, portable=True)
+                verify(
+                    project.paths == [str(moved)] and len(project.files) == 3 and not w.job.process
+                    and all(Path(item["path"]).is_relative_to(moved) for item in project.files),
+                    "relocate portable snapshot without scanning",
+                )
+                project.query.setText("значение")
+                project.find_btn.click()
+                wait()
+                relocated = project.hits.table.grid.rows
+                verify(
+                    len(relocated) == 1 and relocated[0][-1] == str(moved / "data" / third.name),
+                    "search relocated portable project",
+                )
+                project.refresh()
+                wait()
+                verify(
+                    project.portable and project.source_file == portable and not project.delta.table.grid.rows,
+                    "refresh keeps portable snapshot type",
+                )
                 project.clear()
                 w.open_files([str(snapshot)])
                 wait()
@@ -442,7 +494,8 @@ def run(app, output=None):
                 w.reload()
                 wait()
                 verify(
-                    w.diff.other == revision and w.diff.data["changed"], "reload both sides of a comparison"
+                    w.diff.other == revision and w.diff.data is not None and w.diff.data["changed"],
+                    "reload both sides of a comparison",
                 )
                 before, after = work / "до", work / "после"
                 for directory in (before, after):
@@ -462,6 +515,7 @@ def run(app, output=None):
                 verify(
                     w.current == "folders"
                     and len(project.files) == 3
+                    and folders.result is not None
                     and folders.result["unchanged"] == 1
                     and {r[-1]["status"] for r in folders.table.grid.rows}
                     == {"added", "removed", "changed", "renamed"},
@@ -508,11 +562,11 @@ def run(app, output=None):
                     w.current == "folders" and len(folders.table.grid.order) == 1,
                     "return to filtered folder list",
                 )
-                existing = folders.result
+                saved_result = folders.result
                 w.reload()
                 w.escape()
                 wait()
-                verify(folders.result is existing and not w.job.process, "cancel folder refresh")
+                verify(folders.result is saved_result and not w.job.process, "cancel folder refresh")
                 folders.swap()
                 verify(
                     not folders.result and not folders.export_btn.isEnabled(),
@@ -536,6 +590,8 @@ def run(app, output=None):
                     w.close()
                     app.processEvents()
     except Exception:
+        # Preserve a diagnostic even if the requested JSON cannot be written.
+        logger.exception("GUI self-test failed")
         result.update(ok=False, error=traceback.format_exc())
     finally:
         sys.excepthook = original
@@ -544,8 +600,8 @@ def run(app, output=None):
     body = json.dumps(result, ensure_ascii=False, indent=2)
     if output:
         try:
-            with Path(output).open("x", encoding="utf8") as f:
-                f.write(body)
+            with Path(output).open("x", encoding="utf8") as stream:
+                stream.write(body)
         except OSError:
             return 2
     elif sys.stdout is not None:

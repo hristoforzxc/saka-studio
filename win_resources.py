@@ -1,6 +1,7 @@
 """Windows product information used by both build scripts."""
 
-from PyInstaller.utils.win32 import icon, versioninfo as vi
+from PyInstaller.utils.win32 import icon
+from PyInstaller.utils.win32 import versioninfo as vi
 
 from app_info import ICON, NAME, VERSION
 

@@ -5,9 +5,10 @@ from base64 import b64encode
 from html import escape
 from pathlib import Path
 
-from app_info import LOGO, NAME
-from analysis import address, human, to_va
 from PySide6.QtCore import QIODevice, QSaveFile
+
+from analysis import address, human, to_va
+from app_info import LOGO, NAME
 
 
 def write_file(path, data, protected):

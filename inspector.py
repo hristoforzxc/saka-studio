@@ -4,7 +4,6 @@ import re
 import struct
 from pathlib import Path
 
-from analysis import MIB, address, human, stamp, to_offset
 from PySide6.QtCore import QAbstractTableModel, Qt, QTimer, Signal
 from PySide6.QtGui import QKeySequence
 from PySide6.QtWidgets import (
@@ -16,6 +15,8 @@ from PySide6.QtWidgets import (
     QTableView,
     QWidget,
 )
+
+from analysis import MIB, address, human, stamp, to_offset
 from colors import paint
 from widgets import (
     ALIGN,
@@ -108,7 +109,7 @@ class Bytes(QAbstractTableModel):
             self.endResetModel()
 
     def read(self, position, size):
-        if position < 0 or position >= self.total or self.error:
+        if self.path is None or position < 0 or position >= self.total or self.error:
             return b""
         end = min(position + size, self.total)
         if self.cache_start <= position and end <= self.cache_start + len(self.cache):
@@ -173,7 +174,8 @@ class Bytes(QAbstractTableModel):
 class ByteHighlight(QStyledItemDelegate):
     def paint(self, painter, option, index):
         background = index.data(Qt.ItemDataRole.BackgroundRole)
-        if not background or index == self.parent().currentIndex():
+        view = self.parent()
+        if not background or not isinstance(view, QTableView) or index == view.currentIndex():
             super().paint(painter, option, index)
             return
         painter.save()

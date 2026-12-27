@@ -1,24 +1,32 @@
 """Dock layout, toolbars, menus and view switching for saka studio."""
 
+from functools import partial
 from pathlib import Path
-from PySide6.QtCore import Qt, QSize, QSignalBlocker, QTimer
+from typing import TYPE_CHECKING
+
+from PySide6.QtCore import QSignalBlocker, QSize, Qt, QTimer
 from PySide6.QtGui import QAction, QActionGroup, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
     QDockWidget,
+    QMainWindow,
     QMenu,
+    QMessageBox,
     QProgressBar,
     QPushButton,
     QSizePolicy,
     QTabBar,
     QToolBar,
     QWidget,
-    QMessageBox,
 )
+
 from app_info import NAME, VERSION
-from colors import set_theme, BLUE, DIM
-from widgets import button, column, icon, identify, label, mono, row, Table
+from colors import BLUE, DIM, set_theme
 from panes import Band, Deck, Navigator, OutputTabs, Properties, code_section
+from widgets import Table, button, column, icon, identify, label, mono, row
+
+if TYPE_CHECKING:
+    from studio import Studio
 
 PAGES = {
     "home": ("Начало", "home"),
@@ -58,13 +66,23 @@ KEYS = {
 DEMO = Path(__file__).with_name("demo.sample")
 
 
-class Workbench:
+class Workbench(QMainWindow):
+    @property
+    def _studio(self) -> "Studio":
+        # Studio supplies the document state and actions after the Qt window is initialized.
+        from studio import Studio
+
+        if not isinstance(self, Studio):
+            raise TypeError("Workbench requires a Studio window")
+        return self
+
     def build_ui(self):
-        self.theme = self.get_state("theme", "light")
+        studio = self._studio
+        self.theme = studio.get_state("theme", "light")
         if self.theme not in ("light", "dark"):
             self.theme = "light"
         set_theme(QApplication.instance(), self.theme)
-        self.doc_layout = self.settings.value("dockState3")
+        self.doc_layout = studio.settings.value("dockState3")
         self.showing_docks = False
         self.setDockNestingEnabled(True)
         self.setAnimated(False)
@@ -86,7 +104,7 @@ class Workbench:
         self.error = identify(label("", "warn", True, True), "errorMessage")
         self.error.setMaximumHeight(72)
         warning.addWidget(self.error, 1)
-        self.more = button("Подробности", self.show_error, style="flat")
+        self.more = button("Подробности", studio.show_error, style="flat")
         warning.addWidget(self.more)
         warning.addWidget(button("", self.notice.hide, "close", "flat", "Скрыть сообщение"))
         self.notice.hide()
@@ -113,7 +131,7 @@ class Workbench:
             self.docks.append(dock)
             dock.hide()
         self.left_dock, self.right_dock, self.bottom_dock = self.docks
-        self.build_pages()
+        studio.build_pages()
         self.tabs.currentChanged.connect(self.tab_selected)
         self.build_commands()
         self.build_status()
@@ -136,6 +154,7 @@ class Workbench:
         return action
 
     def build_commands(self):
+        studio = self._studio
         self.menuBar().setNativeMenuBar(False)
         self.brand = button(NAME, self.about, style="flat", tip=f"О программе {NAME}", name="studioBrand")
         self.brand.setIcon(self.windowIcon())
@@ -146,40 +165,40 @@ class Workbench:
             for t in ("&Файл", "&Правка", "&Вид", "Пере&ход", "&Инструменты", "&Окно", "&Справка")
         ]
         a = self.action
-        op = a(file, "Открыть файл…", self.choose_file, "open", "Ctrl+O", "openFile", BLUE)
-        a(file, "Добавить папку в проект…", self.project.folder, "open", "Ctrl+Shift+O", "openFolder", BLUE)
-        a(file, "Сравнить папки…", lambda: self.go("folders"), "diff")
-        a(file, "Открыть снимок проекта…", self.project.load_dialog, "file")
+        op = a(file, "Открыть файл…", studio.choose_file, "open", "Ctrl+O", "openFile", BLUE)
+        a(file, "Добавить папку в проект…", studio.project.folder, "open", "Ctrl+Shift+O", "openFolder", BLUE)
+        a(file, "Сравнить папки…", lambda: studio.go("folders"), "diff")
+        a(file, "Открыть снимок проекта…", studio.project.load_dialog, "file")
         a(file, "Открыть пример на Sakust", self.open_demo, "file")
         self.recent_menu = file.addMenu("Недавние файлы")
         self.recent_menu.aboutToShow.connect(self.fill_recent)
         self.parent_button = a(
-            file, "Вернуться к архиву", self.open_parent, "archive", "Alt+Up", "returnArchive"
+            file, "Вернуться к архиву", studio.open_parent, "archive", "Alt+Up", "returnArchive"
         )
-        reload_action = a(file, "Обновить", self.reload, "reload", "F5")
+        reload_action = a(file, "Обновить", studio.reload, "reload", "F5")
         self.compare_button = a(
-            file, "Сравнить с файлом…", self.compare_dialog, "diff", "Ctrl+D", "compareFile"
+            file, "Сравнить с файлом…", studio.compare_dialog, "diff", "Ctrl+D", "compareFile"
         )
         file.addSeparator()
-        self.save_action = a(file, "Сохранить отчёт HTML…", self.save_current, "save", "Ctrl+S")
+        self.save_action = a(file, "Сохранить отчёт HTML…", studio.save_current, "save", "Ctrl+S")
         self.export_actions = file.addMenu("Экспорт")
-        self.export_actions.aboutToShow.connect(self.fill_exports)
+        self.export_actions.aboutToShow.connect(studio.fill_exports)
         self.export_button = self.export_actions.menuAction()
-        self.import_action = a(file, "Импортировать разметку из JSON…", self.import_annotations, "notes")
+        self.import_action = a(file, "Импортировать разметку из JSON…", studio.import_annotations, "notes")
         file.addSeparator()
-        self.close_file = a(file, "Закрыть файл", self.clear_document, "close", "Ctrl+W", "closeFile")
+        self.close_file = a(file, "Закрыть файл", studio.clear_document, "close", "Ctrl+W", "closeFile")
         a(file, "Выход", self.close, "", "Alt+F4")
-        find = a(edit, "Найти…", self.focus_search, "search", "Ctrl+F")
-        a(edit, "Найти в проекте…", self.project.focus_query, "search", "Ctrl+Shift+F")
-        a(edit, "Найти далее", lambda: self.find_next(False), "", "F3")
-        a(edit, "Найти ранее", lambda: self.find_next(True), "", "Shift+F3")
+        find = a(edit, "Найти…", studio.focus_search, "search", "Ctrl+F")
+        a(edit, "Найти в проекте…", studio.project.focus_query, "search", "Ctrl+Shift+F")
+        a(edit, "Найти далее", lambda: studio.find_next(False), "", "F3")
+        a(edit, "Найти ранее", lambda: studio.find_next(True), "", "Shift+F3")
         edit.addSeparator()
-        mark = a(edit, "Закладка или комментарий…", self.bookmark, "notes", "Ctrl+B", tone="number")
-        rename = a(edit, "Присвоить имя адресу…", self.code.rename, "symbols", "F2")
-        self.back = a(jump, "Назад", lambda: self.history(-1), "back", "Alt+Left", "navBack", BLUE)
-        self.forward = a(jump, "Вперёд", lambda: self.history(1), "next", "Alt+Right", "navForward", BLUE)
-        goto = a(jump, "Перейти к адресу…", self.goto, "target", "Ctrl+G", "gotoAddress", BLUE)
-        self.to_entry = a(jump, "Точка входа", self.code.to_entry, "flag", "Ctrl+E", tone="accent")
+        mark = a(edit, "Закладка или комментарий…", studio.bookmark, "notes", "Ctrl+B", tone="number")
+        rename = a(edit, "Присвоить имя адресу…", studio.code.rename, "symbols", "F2")
+        self.back = a(jump, "Назад", lambda: studio.history(-1), "back", "Alt+Left", "navBack", BLUE)
+        self.forward = a(jump, "Вперёд", lambda: studio.history(1), "next", "Alt+Right", "navForward", BLUE)
+        goto = a(jump, "Перейти к адресу…", studio.goto, "target", "Ctrl+G", "gotoAddress", BLUE)
+        self.to_entry = a(jump, "Точка входа", studio.code.to_entry, "flag", "Ctrl+E", tone="accent")
         self.nav_focus = a(jump, "Фильтр навигации", self.focus_nav, "symbols", "Ctrl+L")
         quick = a(jump, "Поиск по файлу и именам…", self.quick_jump, "search", "Ctrl+P", "quickJump", BLUE)
         self.need_bytes = (goto, mark, rename, quick)
@@ -187,17 +206,17 @@ class Workbench:
         self.tab_ids = {}
         for name, (title, glyph) in PAGES.items():
             menu = tools if name in GENERAL and name != "home" else view
-            item = a(menu, title, lambda name=name: self.go(name), glyph, KEYS.get(name, ""), "nav_" + name)
+            item = a(menu, title, lambda name=name: studio.go(name), glyph, KEYS.get(name, ""), "nav_" + name)
             item.setCheckable(True)
             group.addAction(item)
-            self.buttons[name] = item
+            studio.buttons[name] = item
             index = self.tabs.addTab(icon(glyph), title)
             self.tab_ids[name] = index
             self.tabs.setTabData(index, name)
             self.tabs.setTabToolTip(index, item.toolTip())
         self.group = group
         tools.addSeparator()
-        a(tools, "Обновить список модулей", self.discover, "reload")
+        a(tools, "Обновить список модулей", studio.discover, "reload")
         for dock in self.docks:
             window.addAction(dock.toggleViewAction())
         self.reset_action = a(window, "Восстановить панели", self.reset_layout, "layout", "Ctrl+Shift+0")
@@ -231,9 +250,9 @@ class Workbench:
             mark,
             self.compare_button,
             None,
-            self.buttons["modules"],
-            self.buttons["catalog"],
-            self.buttons["settings"],
+            studio.buttons["modules"],
+            studio.buttons["catalog"],
+            studio.buttons["settings"],
             None,
             self.reset_action,
             self.dark_action,
@@ -261,8 +280,8 @@ class Workbench:
         bar.addAction(self.close_file)
         self.band = Band()
         self.band.positionPicked.connect(
-            lambda pos: self.navigate(
-                pos, "code" if self.current == "code" and code_section(self.report, pos) else "hex"
+            lambda pos: studio.navigate(
+                pos, "code" if studio.current == "code" and code_section(studio.report, pos) else "hex"
             )
         )
         self.map_bar = identify(QToolBar("Карта файла", self), "mapBar")
@@ -272,9 +291,9 @@ class Workbench:
         self.addToolBarBreak()
         self.addToolBar(self.map_bar)
         self.map_bar.hide()
-        QShortcut(QKeySequence("Escape"), self, activated=self.escape)
+        QShortcut(QKeySequence("Escape"), self, studio.escape)
         for shortcut, step in [("Ctrl+Tab", 1), ("Ctrl+Shift+Tab", -1)]:
-            QShortcut(QKeySequence(shortcut), self, activated=lambda step=step: self.cycle_tabs(step))
+            QShortcut(QKeySequence(shortcut), self, partial(self.cycle_tabs, step))
 
     def createPopupMenu(self):
         if not self.showing_docks:
@@ -292,7 +311,7 @@ class Workbench:
         status.addWidget(self.status_label, 1)
         self.activity = label("", "accent")
         self.activity.hide()
-        self.cancel = button("Отмена", lambda: self.job.stop(), "close", "flat", "Esc", "cancelJob")
+        self.cancel = button("Отмена", lambda: self._studio.job.stop(), "close", "flat", "Esc", "cancelJob")
         self.cancel.hide()
         self.location = identify(label("", selectable=True), "currentOffset")
         self.location.setFont(mono())
@@ -310,7 +329,7 @@ class Workbench:
             status.addPermanentWidget(widget)
 
     def quick_jump(self):
-        if self.report.get("size"):
+        if self._studio.report.get("size"):
             from quickjump import QuickJump
 
             dialog = QuickJump(self)
@@ -318,19 +337,21 @@ class Workbench:
             dialog.deleteLater()
 
     def fill_recent(self):
+        studio = self._studio
         menu = self.recent_menu
         menu.clear()
-        paths = self.get_state("recent", [])
+        paths = studio.get_state("recent", [])
         for path in paths:
-            menu.addAction(path.replace("&", "&&"), lambda checked=False, p=path: self.open_path(p))
+            entry = menu.addAction(path.replace("&", "&&"))
+            entry.triggered.connect(lambda checked=False, p=path: studio.open_path(p))
         if paths:
             menu.addSeparator()
-            menu.addAction("Очистить список", self.home.clear_recent)
+            menu.addAction("Очистить список", studio.home.clear_recent)
         else:
             menu.addAction("Список пуст").setEnabled(False)
 
     def open_demo(self):
-        self.open_path(DEMO, display_name="Пример Sakust · demo.exe")
+        self._studio.open_path(DEMO, display_name="Пример Sakust · demo.exe")
 
     def focus_nav(self):
         self.left_dock.show()
@@ -341,13 +362,13 @@ class Workbench:
     def save_layout(self):
         if self.showing_docks:
             self.doc_layout = self.focus_layout if self.focus_layout is not None else self.saveState(3)
-            self.settings.setValue("dockState3", self.doc_layout)
+            self._studio.settings.setValue("dockState3", self.doc_layout)
 
     def reset_layout(self):
         self.focus_layout = None
         self.focus_action.setChecked(False)
         self.doc_layout = None
-        self.settings.remove("dockState3")
+        self._studio.settings.remove("dockState3")
         for dock, area in zip(
             self.docks,
             (
@@ -386,6 +407,7 @@ class Workbench:
         self.focus_action.setChecked(self.focus_layout is not None)
 
     def display_page(self, page):
+        studio = self._studio
         show = page not in GENERAL
         if show != self.showing_docks:
             if show:
@@ -399,7 +421,7 @@ class Workbench:
                 self.focus_action.setChecked(False)
                 for dock in self.docks:
                     dock.hide()
-        self.map_bar.setVisible(show and bool(self.report.get("size")))
+        self.map_bar.setVisible(show and bool(studio.report.get("size")))
         self.toolbar.show()
         for act in (
             self.reset_action,
@@ -408,29 +430,29 @@ class Workbench:
             *(d.toggleViewAction() for d in self.docks),
         ):
             act.setEnabled(show)
-        self.buttons[page].setChecked(True)
+        studio.buttons[page].setChecked(True)
         with QSignalBlocker(self.tabs):
             for key, idx in self.tab_ids.items():
                 visible = (
                     key == page
                     or key in ("project", "folders")
-                    or (key not in GENERAL and self.buttons[key].isEnabled())
-                    or (not self.report and key in GENERAL)
+                    or (key not in GENERAL and studio.buttons[key].isEnabled())
+                    or (not studio.report and key in GENERAL)
                 )
                 self.tabs.setTabVisible(idx, visible)
                 if visible:
                     self.tabs.setTabIcon(idx, icon(PAGES[key][1], BLUE if key == page else DIM))
             self.tabs.setCurrentIndex(self.tab_ids[page])
-        self.stack.setCurrentWidget(self.pages[page])
-        self.back.setEnabled(bool(self.back_stack))
-        self.forward.setEnabled(bool(self.forward_stack))
-        self.location.setVisible(bool(self.report.get("size")) and (show or page == "modules"))
+        self.stack.setCurrentWidget(studio.pages[page])
+        self.back.setEnabled(bool(studio.back_stack))
+        self.forward.setEnabled(bool(studio.forward_stack))
+        self.location.setVisible(bool(studio.report.get("size")) and (show or page == "modules"))
         self.modules_status.setVisible(not show)
-        self.file_type.setVisible(bool(self.report) and page not in ("project", "folders"))
+        self.file_type.setVisible(bool(studio.report) and page not in ("project", "folders"))
 
     def tab_selected(self, idx):
-        if idx >= 0 and self.tabs.tabData(idx) in self.buttons:
-            self.go(self.tabs.tabData(idx))
+        if idx >= 0 and self.tabs.tabData(idx) in self._studio.buttons:
+            self._studio.go(self.tabs.tabData(idx))
 
     def cycle_tabs(self, step):
         ids = [idx for idx in self.tab_ids.values() if self.tabs.isTabVisible(idx)]
@@ -438,10 +460,13 @@ class Workbench:
             self.tabs.setCurrentIndex(ids[(ids.index(self.tabs.currentIndex()) + step) % len(ids)])
 
     def toggle_theme(self):
+        studio = self._studio
         self.theme = "dark" if self.dark_action.isChecked() else "light"
-        self.put_state("theme", self.theme)
+        studio.put_state("theme", self.theme)
         set_theme(QApplication.instance(), self.theme)
         for obj in [*self.findChildren(QPushButton), *self.findChildren(QAction)]:
+            if not isinstance(obj, (QPushButton, QAction)):
+                continue
             glyph = obj.property("glyph")
             if glyph:
                 tone = obj.property("tone") or (
@@ -452,13 +477,13 @@ class Workbench:
             self.outputs.setTabIcon(i, icon(glyph, tone))
         for table in self.findChildren(Table):
             table.viewport().update()
-        self.modules.highlighter.refresh_theme()
-        if self.code.graph_mode:
+        studio.modules.highlighter.refresh_theme()
+        if studio.code.graph_mode:
             from colors import paint
 
-            self.code.graph.setBackgroundBrush(paint("mutedBg"))
-            self.code.rebuild_graph(max(0, self.code.table.currentIndex().row()))
-        self.display_page(self.current)
+            studio.code.graph.setBackgroundBrush(paint("mutedBg"))
+            studio.code.rebuild_graph(max(0, studio.code.table.currentIndex().row()))
+        self.display_page(studio.current)
         self.band.update()
 
     def key_help(self):

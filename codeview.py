@@ -2,12 +2,20 @@
 
 from bisect import bisect_left, bisect_right
 from collections import OrderedDict
-from PySide6.QtWidgets import QAbstractItemView, QApplication, QStackedWidget, QWidget, QSizePolicy
-from widgets import mono, combo, field, label, button, column, row, icon, number
+
+from PySide6.QtWidgets import (
+    QAbstractItemView,
+    QApplication,
+    QSizePolicy,
+    QStackedWidget,
+    QWidget,
+)
+
 from analysis import ARCHITECTURES, address, to_va
-from listing import ListingTable
-from inspector import parse_number
 from flow import Flow
+from inspector import parse_number
+from listing import ListingTable
+from widgets import button, column, combo, field, icon, label, mono, number, row
 
 
 class CodePage(QWidget):
@@ -44,9 +52,8 @@ class CodePage(QWidget):
             "Граф", self.toggle_graph, "graph", "flat", "Листинг или граф · Пробел", "showGraph"
         )
         self.toggle.setCheckable(True)
-        self.fit = button(
-            "Вписать", lambda: self.graph.fit(), style="flat", tip="Весь граф · 0", name="fitGraph"
-        )
+        self.graph = Flow()
+        self.fit = button("Вписать", self.graph.fit, style="flat", tip="Весь граф · 0", name="fitGraph")
         self.fit.hide()
         self.link = button(
             "Ссылки", self.references, "go", "flat", "Входящие и исходящие ссылки · X", "showRefs"
@@ -69,7 +76,6 @@ class CodePage(QWidget):
                 lambda r: QApplication.clipboard().setText((r[3] + " " + r[4]).strip()),
             ),
         ]
-        self.graph = Flow()
         self.graph.chosen.connect(self.graph_pick)
         self.graph.opened.connect(self.open_linear)
         self.graph.linear.connect(self.toggle_graph)
@@ -124,11 +130,16 @@ class CodePage(QWidget):
         self.find_query.selectAll()
         self.refresh_matches()
 
+    def focus_current(self) -> None:
+        current = self.deck.currentWidget()
+        if current is not None:
+            current.setFocus()
+
     def close_search(self):
         self.find_bar.hide()
         self.table.hits.clear()
         self.table.viewport().update()
-        self.deck.currentWidget().setFocus()
+        self.focus_current()
 
     def refresh_matches(self):
         self.matches = []
@@ -299,13 +310,13 @@ class CodePage(QWidget):
         table = self.table
         table.notes = dict(self.host.notes_data)
         table.labels = {}
-        incoming = set(r[8] for r in self.raw_rows if r[9] == "code" and r[8] in self.indices)
+        incoming = {r[8] for r in self.raw_rows if r[9] == "code" and r[8] in self.indices}
         self.refs = []
         arcs = []
         visible = []
         for i, source in enumerate(self.raw_rows):
             r = list(source)
-            here, va, raw, mn, op, _, kind, target, dest, ref = r
+            here, va, _raw, mn, op, _, kind, target, dest, ref = r
             hints = []
             if here in names:
                 table.labels[i] = names[here]
@@ -366,9 +377,8 @@ class CodePage(QWidget):
         self.refresh_matches()
         self.graph.reset()
         self.show_info()
-        if visible:
-            if not self.select_at(pos, notify=False) and self.graph_mode:
-                self.set_graph(False)
+        if visible and not self.select_at(pos, notify=False) and self.graph_mode:
+            self.set_graph(False)
         if hasattr(self.host, "outputs"):
             self.host.outputs.refs.set_rows(self.refs)
             self.host.outputs.setTabText(1, "Ссылки · " + number(len(self.refs)))
@@ -408,7 +418,7 @@ class CodePage(QWidget):
         if notify:
             self.host.cursor_at(pos, length=len(bytes.fromhex(r[2])) if pos == r[0] else 1)
         if focus:
-            self.deck.currentWidget().setFocus()
+            self.focus_current()
         return True
 
     def row_selected(self, row):
@@ -442,7 +452,7 @@ class CodePage(QWidget):
         self.set_graph(not self.graph_mode)
         if self.graph_mode:
             self.rebuild_graph(max(0, self.table.currentIndex().row()))
-        self.deck.currentWidget().setFocus()
+        self.focus_current()
 
     def rebuild_graph(self, idx):
         rows = self.table.grid.rows

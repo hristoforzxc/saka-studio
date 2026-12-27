@@ -3,11 +3,11 @@
 import hashlib
 import json
 import os
-from pathlib import Path
 import subprocess
 import tempfile
 import unittest
 import zipfile
+from pathlib import Path
 
 import neoncore
 from analysis import analyze, binary, read_member, to_offset, to_va
@@ -119,6 +119,7 @@ class CoreTest(unittest.TestCase):
             r = subprocess.run(
                 [CLI, *args],
                 capture_output=True,
+                check=False,  # Failure cases assert the exact exit code and diagnostic below.
                 timeout=30,
                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             )
@@ -126,7 +127,7 @@ class CoreTest(unittest.TestCase):
             return json.loads(r.stdout) if not code else r.stderr
 
         self.assertEqual(run("inspect", self.one), self.inspect(self.one))
-        self.assertEqual(run("text", self.one, "Привет", "--back"), dict(offset=13, length=12))
+        self.assertEqual(run("text", self.one, "Привет", "--back"), {"offset": 13, "length": 12})
         self.assertEqual(run("text", self.one, "Привет", "10", "--back")["offset"], 0)
         self.assertEqual(run("find", self.one, "d09f", "1")["offset"], 13)
         self.assertEqual(run("find", self.one, "FF")["offset"], -1)

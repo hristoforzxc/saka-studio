@@ -1,29 +1,41 @@
 """Dockable static views. All panels follow the same file offset."""
 
 from bisect import bisect_right
+from datetime import datetime
 from html import escape
 from struct import unpack
-from datetime import datetime
 
-from PySide6.QtCore import Qt, Signal, QSize, QRect
+from PySide6.QtCore import QRect, QSize, Qt, Signal
 from PySide6.QtGui import QPainter
 from PySide6.QtWidgets import (
-    QWidget,
+    QAbstractItemView,
     QApplication,
     QHeaderView,
-    QAbstractItemView,
-    QTabWidget,
-    QToolTip,
-    QPlainTextEdit,
-    QStackedWidget,
     QMenu,
+    QPlainTextEdit,
     QSizePolicy,
+    QStackedWidget,
+    QTabWidget,
     QToolButton,
+    QToolTip,
+    QWidget,
 )
-from analysis import human, address, to_va, ARCHITECTURES
-from colors import paint, BLUE, DIM, GOLD
-from inspector import Bytes, ByteGrid, ByteHighlight
-from widgets import identify, field, label, row, column, icon, mono, Table, number, combo
+
+from analysis import ARCHITECTURES, address, human, to_va
+from colors import BLUE, DIM, GOLD, paint
+from inspector import ByteGrid, ByteHighlight, Bytes
+from widgets import (
+    Table,
+    column,
+    combo,
+    field,
+    icon,
+    identify,
+    label,
+    mono,
+    number,
+    row,
+)
 
 
 def section_at(report, pos):
@@ -55,11 +67,11 @@ class Band(QWidget):
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.setMouseTracking(True)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.report, self.pos, self.hover = {}, 0, -1
+        self.report, self.file_offset, self.hover = {}, 0, -1
         identify(self, "fileMap", "Карта файла. Щелчок открывает выбранное смещение")
 
     def load(self, report):
-        self.report, self.pos, self.hover = report, 0, -1
+        self.report, self.file_offset, self.hover = report, 0, -1
         self.setVisible(bool(report.get("size")))
         self.update()
 
@@ -127,7 +139,7 @@ class Band(QWidget):
         for x, width, name in draw:
             if p.fontMetrics().horizontalAdvance(name) + 9 < width:
                 p.drawText(QRect(x + 2, 0, width - 4, h), Qt.AlignmentFlag.AlignCenter, name)
-        x = min(w - 1, self.pos * w // size)
+        x = min(w - 1, self.file_offset * w // size)
         p.fillRect(x - 2, 0, 5, h, paint("pane"))
         p.fillRect(x - 1, 0, 3, h, paint("branch"))
         if self.hover >= 0:
@@ -302,7 +314,7 @@ class Navigator(QWidget):
         view = self.host.data_view
         self.text_index = view.available and not self.host.report.get("sections")
         if self.text_index:
-            from data_view import TREE_COLUMNS, TEXT_COLUMNS
+            from data_view import TEXT_COLUMNS, TREE_COLUMNS
 
             records = []
             for i, item in enumerate(view.table.grid.rows):
@@ -344,8 +356,14 @@ class Navigator(QWidget):
             return item
         return None
 
-    def follow(self, pos):
+    def current_table(self) -> Table | None:
         table = self.tabs.currentWidget()
+        return table if isinstance(table, Table) else None
+
+    def follow(self, pos):
+        table = self.current_table()
+        if table is None:
+            return
         if table == self.funcs:
             idx = bisect_right(self.starts, pos) - 1
             if idx < 0 or not self.current_function(pos):
@@ -369,25 +387,30 @@ class Navigator(QWidget):
             table.scrollTo(table.grid.index(idx, 0), QAbstractItemView.ScrollHint.EnsureVisible)
 
     def count_rows(self):
-        tab = self.tabs.currentWidget()
-        if tab and hasattr(self, "count"):
+        tab = self.current_table()
+        if tab is not None and hasattr(self, "count"):
             self.count.setText(number(len(tab.grid.order)))
 
     def tab_changed(self, idx):
+        table = self.current_table()
+        if table is None:
+            return
         self.query.setPlaceholderText(
             ("Фильтр имён", "Фильтр записей" if self.text_index else "Фильтр секций", "Фильтр меток")[idx]
         )
-        self.query.setText(self.tabs.currentWidget().grid.query)
+        self.query.setText(table.grid.query)
         self.count_rows()
         if self.host.report:
             self.follow(self.host.position)
 
     def filter(self, text):
-        self.tabs.currentWidget().filter(text)
+        table = self.current_table()
+        if table is not None:
+            table.filter(text)
 
     def activate_first(self):
-        tab = self.tabs.currentWidget()
-        if tab.grid.order:
+        tab = self.current_table()
+        if tab is not None and tab.grid.order:
             tab.selectRow(0)
             tab.picked.emit(tab.current())
 
@@ -539,7 +562,7 @@ class OutputTabs(QTabWidget):
             grid.setColumnWidth(col, width)
         grid.clicked.connect(self.pick)
         grid.doubleClicked.connect(lambda idx: host.navigate(self.model.position(idx), "hex"))
-        grid.moveCursorBy.connect(self.move)
+        grid.moveCursorBy.connect(self.move_selection)
         grid.copied.connect(self.copy)
         grid.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         grid.customContextMenuRequested.connect(self.context)
@@ -627,7 +650,7 @@ class OutputTabs(QTabWidget):
             if self.keep.isChecked():
                 self.host.cursor_at(pos, from_dump=True)
 
-    def move(self, delta):
+    def move_selection(self, delta):
         pos = max(0, min(self.model.total - 1, self.model.selected + delta))
         self.follow(pos, 1, True)
         if self.keep.isChecked():

@@ -74,7 +74,10 @@ def verify_archive(path, digests, manifest):
         # Reading every member through EOF also verifies its CRC in zipfile.
         for name, expected in digests.items():
             with archive.open(PREFIX + name) as item:
-                if hashlib.file_digest(item, "sha256").hexdigest() != expected:
+                digest = hashlib.sha256()
+                while block := item.read(1024**2):
+                    digest.update(block)
+                if digest.hexdigest() != expected:
                     raise ValueError(f"Не совпадает SHA-256 файла {name}.")
 
 

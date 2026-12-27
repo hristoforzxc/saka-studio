@@ -1,10 +1,8 @@
 """Shared native Qt controls, table model and interactive entropy graph."""
 
-from project_io import csv_bytes
 from functools import lru_cache
 from html import escape
 
-from analysis import address
 from PySide6.QtCore import (
     QAbstractTableModel,
     QPointF,
@@ -43,7 +41,17 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from colors import ACCENT as ACCENT, BLUE, GOLD as GOLD, DIM, paint, set_theme as set_theme, tint
+from analysis import address
+from colors import ACCENT, BLUE, DIM, GOLD, paint, set_theme, tint
+from project_io import csv_bytes
+
+# Keep the public control and theme imports available to existing views.
+__all__ = [
+    "ACCENT", "ALIGN", "BLUE", "CENTER", "DIM", "DISPLAY", "FONT", "FOREGROUND", "GOLD",
+    "HORIZONTAL", "LEFT", "RIGHT", "STROKES", "TOOLTIP", "DropDown", "EntropyGraph",
+    "FilterTable", "Rows", "Table", "button", "column", "combo", "field", "icon", "identify",
+    "label", "mono", "number", "paint", "panel", "row", "set_theme", "tint",
+]
 
 DISPLAY = Qt.ItemDataRole.DisplayRole
 FOREGROUND = Qt.ItemDataRole.ForegroundRole
@@ -323,7 +331,7 @@ class Rows(QAbstractTableModel):
             self.order.sort(key=key, reverse=self.reverse)
         self.endResetModel()
 
-    def sort(self, column, order):
+    def sort(self, column: int, order: Qt.SortOrder = Qt.SortOrder.AscendingOrder) -> None:
         self.sort_col = column
         self.reverse = order == Qt.SortOrder.DescendingOrder
         self.refresh()
@@ -447,7 +455,10 @@ class Table(QTableView):
         value = self.grid.raw(index.row())
         menu = QMenu(self)
         for title, action in self.extra_actions:
-            menu.addAction(title, lambda checked=False, fn=action: fn(value))
+            def invoke(checked=False, fn=action):
+                fn(value)
+
+            menu.addAction(title, invoke)
         if self.extra_actions:
             menu.addSeparator()
         menu.addAction("Копировать ячейку", lambda: QApplication.clipboard().setText(index.data()))

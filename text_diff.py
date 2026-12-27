@@ -53,7 +53,7 @@ def _matches(old, new):
         j -= 1
     suffix = i, j
     if i > prefix and j > prefix:
-        positions = {}
+        positions: dict[str, int] = {}
         for at in range(prefix, j):
             key = new[at][0]
             positions[key] = positions.get(key, 0) | (1 << (at - prefix))
@@ -93,7 +93,7 @@ def diff_text(first_path, second_path):
     old_encoding, old = first
     new_encoding, new = second
     rows = []
-    totals = Counter()
+    totals: Counter[str] = Counter()
     i = j = 0
     for stop_old, stop_new in _matches(old, new):
         # Pair replacements within a single gap. Surplus rows are insertions or deletions.

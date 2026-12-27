@@ -5,16 +5,19 @@ import os
 import sys
 from pathlib import Path
 
-from app_info import NAME, ICON
+from app_info import ICON, NAME
 
 
 def run_worker(request):
+    from analysis import worker_result
+
     if os.name == "nt":
         import ctypes
 
         ctypes.windll.kernel32.SetErrorMode(0x0001 | 0x0002 | 0x8000)
     if request.name == "project.json":
         import time
+
         from project_core import scan, search
 
         updated = 0.0
@@ -30,7 +33,7 @@ def run_worker(request):
                     # Progress is optional, including when Windows temporarily locks the file.
                     return
 
-        try:
+        with worker_result(request) as result:
             params = json.loads(request.read_bytes())
             if params["mode"] == "project_scan":
                 value = scan(params["paths"], progress)
@@ -42,17 +45,12 @@ def run_worker(request):
                 value = search(params["files"], params["query"], params["encoding"], progress)
             else:
                 raise ValueError("Неизвестная операция над проектом.")
-            result = {"value": value}
-        except Exception as exc:
-            result = {"error": str(exc) or type(exc).__name__}
-        request.with_name("result.json").write_text(
-            json.dumps(result, ensure_ascii=False), encoding="utf-8", errors="backslashreplace"
-        )
+            result["value"] = value
     elif request.name == "discover.json":
-        from engines import installed_paths
+        with worker_result(request, default=str) as result:
+            from engines import installed_paths
 
-        result = {"value": installed_paths()}
-        request.with_name("result.json").write_text(json.dumps(result, default=str), encoding="ascii")
+            result["value"] = installed_paths()
     else:
         from analysis import worker
 
@@ -69,6 +67,7 @@ def main():
         return 0
     from PySide6.QtGui import QIcon
     from PySide6.QtWidgets import QApplication, QMessageBox
+
     from studio import Studio
 
     if os.name == "nt":

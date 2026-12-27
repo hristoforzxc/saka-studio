@@ -73,7 +73,8 @@ def java(report, data):
         index += 2 if tag in (5, 6) else 1
     add_region(report, data, "Constant pool", 10, stream.pos - 10)
     stream.skip(2)
-    owner = constants.get(classes.get(stream.uint(2)), "—").replace("/", ".")
+    # Constant pool indices start at 1, so 0 also covers a missing class entry.
+    owner = constants.get(classes.get(stream.uint(2), 0), "—").replace("/", ".")
     report["meta"]["Класс"] = owner
     stream.skip(2)
     stream.skip(2 * stream.uint(2))

@@ -2,12 +2,19 @@
 
 import re
 from functools import lru_cache
-from PySide6.QtCore import Qt, QPoint, QRect
-from PySide6.QtGui import QPainter, QPolygon, QPen, QFontMetrics
-from PySide6.QtWidgets import QStyledItemDelegate, QStyle, QHeaderView, QAbstractItemView
+
+from PySide6.QtCore import QPoint, QRect, Qt
+from PySide6.QtGui import QFontMetrics, QPainter, QPen, QPolygon
+from PySide6.QtWidgets import (
+    QAbstractItemView,
+    QHeaderView,
+    QStyle,
+    QStyledItemDelegate,
+)
+
+from analysis import address
 from colors import paint
 from widgets import Table, mono
-from analysis import address
 
 TOKENS = re.compile(
     r"(?i)(?P<reg>\b(?:[re]?(?:[abcd]x|[sd]i|[sb]p|ip)|[abcd][hl]|[bs]pl|[sd]il|r\d{1,2}[dwb]?|[xyz]?mm\d+|[sdcefg]s|[xwrvqsdtfa]\d+|lr|pc|sp|fp|zero|ra|gp|[wx]zr|wsp|cr\d+|dr\d+|st\d*)\b)|(?P<num>\b(?:0x[0-9a-f]+|\d+)\b)|(?P<kw>\b(?:byte|[dq]?word|ptr|xmmword|ymmword|zmmword|short|near|far)\b)"
@@ -21,6 +28,7 @@ def operands(text):
     for m in TOKENS.finditer(text):
         if m.start() > last:
             pieces.append(("text", text[last : m.start()]))
+        assert m.lastgroup is not None
         pieces.append(({"reg": "register", "num": "number", "kw": "dim"}[m.lastgroup], m[0]))
         last = m.end()
     if last < len(text):
@@ -31,6 +39,8 @@ def operands(text):
 class ListingDelegate(QStyledItemDelegate):
     def paint(self, painter, option, index):
         table = self.parent()
+        if not isinstance(table, ListingTable):
+            return
         data = table.grid.raw(index.row())
         if data is None:
             return

@@ -2,13 +2,11 @@
 
 from pathlib import Path
 
-from analysis import address, human
-from app_info import NAME
-from engines import recommended
 from PySide6.QtCore import QSize, Qt, QTimer
 from PySide6.QtWidgets import (
     QApplication,
     QGridLayout,
+    QLabel,
     QPlainTextEdit,
     QScrollArea,
     QSizePolicy,
@@ -16,6 +14,10 @@ from PySide6.QtWidgets import (
     QStackedWidget,
     QWidget,
 )
+
+from analysis import address, human
+from app_info import NAME
+from engines import recommended
 from widgets import (
     ACCENT,
     BLUE,
@@ -112,7 +114,7 @@ class Overview(QWidget):
         stats = panel()
         summary = column(stats, 3, 6)
         metrics = row(gap=16)
-        self.metrics = []
+        self.metrics: list[QLabel] = []
         for title in ("Формат", "Архитектура", "Размер", "Энтропия", "Строки"):
             if self.metrics:
                 metrics.addWidget(divider())
@@ -415,8 +417,9 @@ class Differences(QWidget):
     def show_mode(self):
         index = self.view.currentIndex()
         self.stack.setCurrentIndex(index)
-        self.search = self.stack.currentWidget().search
-        self.message.setText(self.data["text"]["summary"] if index else self.byte_summary)
+        self.search = self.text_rows.search if index else self.listing.search
+        text = self.data.get("text") if self.data else None
+        self.message.setText(text["summary"] if index and text else self.byte_summary)
 
     def jump_text(self, item):
         if item[5] < 0:

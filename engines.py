@@ -159,7 +159,7 @@ def installed_paths():
 
     # One directory listing per candidate folder avoids hundreds of separate file queries.
     wanted = {name.casefold() for name in FILES.values()} | {"jadx.bat", "radare2.exe"}
-    found = {}
+    found: dict[str, Path] = {}
     for folder in dict.fromkeys(folders):
         try:
             with os.scandir(folder) as entries:
@@ -361,7 +361,7 @@ def system_libraries():
         yield
     finally:
         if bundled:
-            ctypes.windll.kernel32.SetDllDirectoryW(sys._MEIPASS)
+            ctypes.windll.kernel32.SetDllDirectoryW(getattr(sys, "_MEIPASS", None))
 
 
 def contain_children():
@@ -400,6 +400,70 @@ def contain_children():
         raise ctypes.WinError(ctypes.get_last_error())
 
 
+def _execute(name, args, work):
+    env = None
+    if name == "ExifTool":
+        # Avoid Perl locale diagnostics mixed into the JSON output.
+        env = {**os.environ, "LC_ALL": "C", "LC_CTYPE": "C", "LANG": "C"}
+    with (
+        system_libraries(),
+        subprocess.Popen(
+            args,
+            cwd=work,
+            env=env,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        ) as process,
+    ):
+        assert process.stdout is not None
+        output = process.stdout.read(OUTPUT_LIMIT + 1)
+        if len(output) > OUTPUT_LIMIT:
+            process.kill()
+            raise ValueError(f"{name} превысил предел текстового вывода 24 МиБ.")
+        status = process.wait()
+    return status, output
+
+
+COPY_LIMIT = 512 * 1024**2
+
+
+@contextmanager
+def _module_input(name, file, work):
+    # Some Windows builds of GNU binutils reject even valid Unicode arguments.
+    # Use a relative name so the user's TEMP path need not be ASCII either.
+    if name not in ("readelf", "objdump", "nm", "size") or str(file).isascii():
+        yield file
+        return
+
+    target = work / "input.bin"
+    dest = target.open("xb")
+    try:
+        with dest, file.open("rb") as source:
+            initial = os.fstat(source.fileno())
+            remaining = initial.st_size
+            if remaining > COPY_LIMIT:
+                raise ValueError("Для этого модуля и файла свыше 512 МиБ нужен путь из символов ASCII.")
+            while remaining:
+                block = source.read(min(1024**2, remaining))
+                if not block:
+                    raise ValueError("Файл изменился при подготовке данных для модуля.")
+                dest.write(block)
+                remaining -= len(block)
+            latest = file.stat()
+            if (
+                source.read(1)
+                or not os.path.samestat(initial, latest)
+                or initial.st_size != latest.st_size
+                or initial.st_mtime_ns != latest.st_mtime_ns
+            ):
+                raise ValueError("Файл изменился при подготовке данных для модуля.")
+        yield Path(target.name)
+    finally:
+        target.unlink(missing_ok=True)
+
+
 def run_module(request, work):
     name = request["name"]
     paths = {key: Path(value) for key, value in request["paths"].items() if value}
@@ -412,36 +476,28 @@ def run_module(request, work):
     if any(file.samefile(path) for path in paths.values() if path.is_file()):
         raise ValueError("Файл анализа совпадает с программой модуля.")
     contain_children()
-    attempts = [paths.get(name)]
-    if name == "radare2" and paths.get(name):
+    with _module_input(name, file, work) as entered:
+        args = command(name, paths, entered, work, request["offset"])
+        status, output = _execute(name, args, work)
+    retry_note = ""
+    if name == "ILDasm" and status == 1 and re.search(
+        rb"(?im)^INVALID COMMAND LINE OPTION: /(?:text|nobar)\s*$", output
+    ):
+        # The .NET SDK console edition rejects the desktop edition's GUI switches.
+        status, output = _execute(name, [args[0], "/utf8", args[-1]], work)
+    elif name == "radare2":
         primary = paths[name]
         alternate = primary.with_name(
             "rabin2.exe" if primary.name.lower() == "radare2.exe" else "radare2.exe"
         )
-        attempts = [primary, alternate if alternate.is_file() else primary, primary]
-    for index, program in enumerate(attempts):
-        paths[name] = program
-        args = command(name, paths, file, work, request["offset"])
-        with (
-            system_libraries(),
-            subprocess.Popen(
-                args,
-                cwd=work,
-                stdin=subprocess.DEVNULL,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-            ) as process,
-        ):
-            output = process.stdout.read(OUTPUT_LIMIT + 1)
-            if len(output) > OUTPUT_LIMIT:
-                process.kill()
-                raise ValueError(f"{name} превысил предел текстового вывода 24 МиБ.")
-            status = process.wait()
-        if status == 0 or status not in (3221225477, -1073741819):
-            break
+        for program in (alternate if alternate.is_file() else primary, primary):
+            if status not in (3221225477, -1073741819):
+                break
+            verify_private_module(program)
+            paths[name] = program
+            args = command(name, paths, file, work, request["offset"])
+            status, output = _execute(name, args, work)
+            retry_note = f"Повторный запуск через {program.name}. "
     text = re.sub(r"\x1b\[[0-9;]*[A-Za-z]", "", output.decode("utf8", "replace")).replace("\r\n", "\n")
     entries, notes = parse_output(name, work, text, status)
-    if index:
-        notes = f"Повторный запуск через {program.name}. " + notes
-    return {"entries": entries, "notes": notes.strip()}
+    return {"entries": entries, "notes": (retry_note + notes).strip()}

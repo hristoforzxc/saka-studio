@@ -4,6 +4,11 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      stage:
+        type: boolean
+        description: Prepare a draft release after verification
+        default: false
 
 permissions:
   contents: read
@@ -11,30 +16,115 @@ permissions:
 jobs:
   windows:
     runs-on: windows-2022
-    timeout-minutes: 20
+    timeout-minutes: 30
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
     env:
       PYTHONUTF8: '1'
+      PYTHONHASHSEED: '0'
+      PYTHONNOUSERSITE: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+      QT_QPA_PLATFORM: offscreen
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           persist-credentials: false
       - uses: actions/setup-python@83679a892e2d95755f2dac6acb0bfd1e9ac5d548
         with:
-          python-version: '3.12'
+          python-version: '3.12.7'
           architecture: x64
-      - run: 'python -m pip install --only-binary=:all: -r requirements.txt ruff==0.17.6 mypy==1.15.0'
+      - run: 'python -m pip install --only-binary=:all: --require-hashes -r requirements-win.lock'
       - run: python -m pip check
-      - run: python -m ruff check --isolated --select E4,E7,E9,F .
-      - run: python -m mypy (Get-ChildItem -File *.py).Name
-      - run: python -m unittest discover -s tests -v
-      - run: python main.py --self-test
-      - run: python build.py
-      - name: Check packaged GUI
-        shell: pwsh
+      - run: python -m ruff check --isolated .
+      - run: python -m mypy --check-untyped-defs (Get-ChildItem -File *.py).Name
+      - id: version
         run: |
-          $result = Join-Path $env:RUNNER_TEMP 'saka-test.json'
-          $proc = Start-Process -FilePath .\build\dist\SakaStudio.exe -ArgumentList @('--self-test', ('"' + $result + '"')) -WindowStyle Hidden -PassThru -Wait
-          if ($proc.ExitCode -ne 0) { throw "GUI test exited with $($proc.ExitCode)" }
-          $report = Get-Content -Raw -Encoding utf8 -LiteralPath $result | ConvertFrom-Json
-          if (-not $report.ok -or $report.checks.Count -lt 75) { throw 'Incomplete GUI checks' }
-          Write-Output "$($report.checks.Count) GUI checks passed"
+          $version = python -c "import app_info; print('.'.join(map(str, app_info.VERSION)))"
+          if ($version -notmatch '^[0-9]{4}[.][0-9]{1,2}[.][0-9]{1,2}[.][0-9]+$') { throw 'Invalid version' }
+          "tag=v$version" >> $env:GITHUB_OUTPUT
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          repository: hristoforzxc/Sakust
+          ref: 3b8cbb0f43ba4293e5d09aa0a6e2c435ac6c7f73
+          path: build/Sakust
+          persist-credentials: false
+      - name: Check build inputs and compile the native core and CLI
+        env:
+          CL: /Brepro
+          LINK: /Brepro
+        run: |
+          $recipe = Get-Content native-build.json -Raw | ConvertFrom-Json -AsHashtable
+          if ((git -C build/Sakust rev-parse HEAD) -ne $recipe.compiler.commit) { throw 'Compiler mismatch' }
+          foreach ($entry in $recipe.inputs_sha256.GetEnumerator()) {
+            if ((Get-FileHash -LiteralPath $entry.Key).Hash -ne $entry.Value) { throw $entry.Key }
+          }
+          if ((Get-FileHash demo.sample).Hash -ne $recipe.outputs_sha256['demo.sample']) { throw 'Sample mismatch' }
+          python build_native.py build/Sakust
+          if ($LASTEXITCODE) { throw 'Native build failed' }
+          $cli = (Resolve-Path build/dist/SakaCLI.exe).Path
+          "SAKA_CLI=$cli" >> $env:GITHUB_ENV
+          Get-FileHash $cli,neoncore.dll
+      - name: Run regression and limit tests without skips
+        run: |
+          python -c "import unittest as u, sys; r=u.TextTestRunner(verbosity=2).run(u.defaultTestLoader.discover('tests')); sys.exit(not r.wasSuccessful() or bool(r.skipped) or r.testsRun < 131)"
+      - name: Exercise native Windows file dialogs
+        run: python tests/windows_dialog_check.py
+      - run: python build.py
+      - name: Check source and packaged GUI, verify archives and exercise both unpacked executables
+        run: python release_bundle.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: windows-x64
+          path: build/release/*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
+  provenance:
+    needs: windows
+    if: github.repository == 'hristoforzxc/saka-studio' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: windows-x64
+          path: release
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
+        with:
+          create-storage-record: false
+          subject-path: |
+            release/SakaStudio-Windows-x64.zip
+            release/SakaStudio-source.zip
+            release/SakaStudio.exe
+            release/SakaCLI.exe
+
+  draft:
+    needs: [windows, provenance]
+    if: github.event_name == 'workflow_dispatch' && inputs.stage && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+      attestations: read
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: windows-x64
+          path: release
+      - name: Verify provenance and prepare an unpublished release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.windows.outputs.tag }}
+        run: |
+          set -euo pipefail
+          for file in release/SakaStudio-Windows-x64.zip release/SakaStudio-source.zip release/SakaStudio.exe release/SakaCLI.exe; do
+            gh attestation verify "$file" --repo "$GITHUB_REPOSITORY" --source-digest "$GITHUB_SHA" --deny-self-hosted-runners --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/windows.yml"
+          done
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" --title "saka studio $TAG" release/SakaStudio-Windows-x64.zip release/SakaStudio-source.zip release/SakaStudio.exe release/SakaCLI.exe

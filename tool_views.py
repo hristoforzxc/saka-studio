@@ -4,14 +4,6 @@ import re
 import subprocess
 from pathlib import Path
 
-from engines import (
-    FILES,
-    MODULES,
-    catalog,
-    ready,
-    recommended,
-    system_libraries,
-)
 from PySide6.QtCore import QSignalBlocker, QTimer, QUrl
 from PySide6.QtGui import (
     QDesktopServices,
@@ -29,7 +21,16 @@ from PySide6.QtWidgets import (
     QStackedWidget,
     QWidget,
 )
+
 from colors import paint
+from engines import (
+    FILES,
+    MODULES,
+    catalog,
+    ready,
+    recommended,
+    system_libraries,
+)
 from widgets import (
     ACCENT,
     BLUE,
@@ -84,6 +85,8 @@ class CodeColors(QSyntaxHighlighter):
         shift = 0
         prior = 0
         for match in self.token.finditer(text):
+            if match.lastgroup is None:
+                continue
             shift += sum(ord(c) > 65535 for c in text[prior : match.start()])
             width = len(match.group().encode("utf-16-le", "surrogatepass")) // 2
             self.setFormat(match.start() + shift, width, self.formats[match.lastgroup])
