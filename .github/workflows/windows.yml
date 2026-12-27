@@ -64,11 +64,11 @@ jobs:
           $cli = (Resolve-Path build/dist/SakaCLI.exe).Path
           "SAKA_CLI=$cli" >> $env:GITHUB_ENV
           Get-FileHash $cli,neoncore.dll
+      - name: Exercise native Windows file dialogs
+        run: python tests/windows_dialog_check.py
       - name: Run regression and limit tests without skips
         run: |
           python -c "import unittest as u, sys; r=u.TextTestRunner(verbosity=2).run(u.defaultTestLoader.discover('tests')); sys.exit(not r.wasSuccessful() or bool(r.skipped) or r.testsRun < 131)"
-      - name: Exercise native Windows file dialogs
-        run: python tests/windows_dialog_check.py
       - run: python build.py
       - name: Check source and packaged GUI, verify archives and exercise both unpacked executables
         run: python release_bundle.py

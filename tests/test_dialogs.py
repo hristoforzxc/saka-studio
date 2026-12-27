@@ -38,7 +38,8 @@ def isolate_windows_settings(folder):
 
 
 def exercise_dialogs():
-    folder = Path.cwd()
+    # A hosted runner can expose TEMP through a DOS short path. Qt expands it.
+    folder = Path.cwd().resolve()
     if os.name == "nt":
         isolate_windows_settings(folder)
 
@@ -71,7 +72,7 @@ def exercise_dialogs():
         editor = dialog.findChild(QLineEdit, "fileNameEdit")
         check.assertIsNotNone(editor)
         editor.setText(target.name)
-        if [Path(value) for value in dialog.selectedFiles()] == [target]:
+        if [Path(value).resolve() for value in dialog.selectedFiles()] == [target]:
             dialog.accept()
 
     def save(dialog):
@@ -109,7 +110,7 @@ def exercise_dialogs():
                 if not dialog.isVisible():
                     pending.pop(0)
                 elif time.monotonic() >= deadline:
-                    check.fail(f"Dialog stayed open: {dialog.windowTitle()}, {dialog.selectedFiles()}")
+                    check.fail(f"Dialog stayed open: {dialog.windowTitle()}, {dialog.selectedFiles()}, expected {target}")
             except (AssertionError, RuntimeError, TypeError, ValueError) as exc:
                 errors.append(exc)
                 dialog.close()

@@ -59,6 +59,7 @@ def respond(owner, steps):
                     continue
                 if not user.SetWindowTextW(wt.HWND(field), str(path)) or text(field) != str(path):
                     raise RuntimeError(f"Could not enter the path in {title!r}")
+            print(f"Found {title!r} in this process", flush=True)
             command = cancel if path is None else ok
             if not own(dialog) or not user.PostMessageW(wt.HWND(dialog), wm_command, command, 0):
                 raise RuntimeError(f"Could not confirm {title!r}")
@@ -79,7 +80,7 @@ def exercise():
     app = QApplication([])
     check.assertEqual(app.platformName(), "windows")
     check.assertFalse(app.testAttribute(Qt.ApplicationAttribute.AA_DontUseNativeDialogs))
-    folder = Path.cwd()
+    folder = Path.cwd().resolve()
     root = folder / "Исходные файлы"
     moved = folder / "Новое место"
     target = folder / "Снимок проекта.saka"
