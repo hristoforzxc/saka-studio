@@ -1,0 +1,142 @@
+// Shared report. A map of file spans is kept separate from displayed rows.
+import std.binary;
+import std.json;
+import std.search;
+import std.bits;
+
+pub struct Span { offset: Int; va: Int; length: Int; }
+pub struct Report {
+    size: Int;
+    kind: String;
+    arch: String;
+    bits: Int;
+    endian: String;
+    base: Int;
+    entry: Int;
+    start: Int;
+    meta: Map<String, String>;
+    warnings: Array<String>;
+    sections: Array<String>;
+    fields: Array<String>;
+    symbols: Array<String>;
+    functions: Array<String>;
+    members: Array<String>;
+    resources: Array<String>;
+    maps: Array<Span>;
+}
+
+pub func make(kind: String, size: Int) -> Report {
+    return Report {size:size,kind:kind,arch:"",bits:0,endian:"LITTLE",base:-1,entry:-1,start:-1,
+                   meta:{},warnings:[],sections:[],fields:[],symbols:[],functions:[],members:[],resources:[],maps:[]};
+}
+
+pub func q(s: String) -> String { return std.json.quote(s); }
+pub func hex(n: Int) -> String {
+    let raw = std.binary.hex(std.binary.pack_i64be(n));
+    var i = 0;
+    while i < 15 && byte_at(raw,i) == 48 { i = i + 1; }
+    return "0x" + slice(raw,i,16);
+}
+
+pub func room(data: Bytes, at: Int, width: Int) -> Bool {
+    return at >= 0 && width >= 0 && at <= len(data) && width <= len(data) - at;
+}
+pub func bounded(size: Int, at: Int, width: Int) -> Bool {
+    return at >= 0 && width >= 0 && at <= size && width <= size - at;
+}
+pub func add(a: Int, b: Int) -> Int {
+    if a < 0 || b < 0 || b > 9223372036854775807 - a { return -1; }
+    return a + b;
+}
+pub func flag(n: Int, mask: Int) -> Bool { return std.bits.and(n,mask) != 0; }
+
+pub func part(b: Bytes, pos: Int, n: Int) -> String {
+    if !room(b,pos,n) { return ""; }
+    let text = try_decode_utf8(slice(b,pos,pos+n));
+    if text.ok { return copy_text(text.value); }
+    return "";
+}
+
+pub func cstr(data: Bytes, p: Int, limit: Int) -> String {
+    if p < 0 || p >= len(data) || limit <= 0 { return ""; }
+    let end = p + min(len(data) - p, min(limit, 1024));
+    let view = slice(data, p, end);
+    let zero = std.search.byte(view, 0, 0);
+    let n = if zero < 0 { len(view) } else { zero };
+    let s = part(view, 0, n);
+    if len(s) > 0 || n == 0 { return s; }
+    var out: Array<U8> = [];
+    for i in 0..n {
+        let x = byte_at(view,i);
+        push(out, if x >= 32 && x < 127 { to_u8(x) } else { to_u8(63) });
+    }
+    return decode_utf8(take_bytes(out));
+}
+
+pub func note(r: Report, message: String) {
+    var a = r.warnings;
+    if len(a) < 32 { push(a,message); }
+}
+pub func meta(r: Report, key: String, value: String) {
+    var m = r.meta; m[key] = value;
+}
+
+pub func field(r: Report, name: String, p: Int, n: Int, value: String, info: String) {
+    if !bounded(r.size,p,n) || n == 0 { return; }
+    var a = r.fields;
+    if len(a) < 8192 { push(a, f"[{q(name)},{p},{n},{q(value)},{q(info)}]"); }
+}
+
+pub func mapping(r: Report, p: Int, va: Int, n: Int) {
+    if p < 0 || va < 0 || n <= 0 || p >= r.size { return; }
+    var maps = r.maps;
+    if len(maps) < 8192 {
+        push(maps, Span {offset:p,va:va,length:min(n,r.size-p)});
+    }
+}
+
+pub func offset(r: Report, address: Int) -> Int {
+    if address < 0 { return -1; }
+    for item in r.maps {
+        if address >= item.va && address - item.va < item.length { return item.offset + (address - item.va); }
+    }
+    return -1;
+}
+pub func section(r: Report, name: String, p: Int, n: Int, va: Int, attrs: String) {
+    if p < 0 || n <= 0 { return; }
+    if p >= r.size { note(r,"Секция за границей файла. " + name); return; }
+    var rows = r.sections;
+    if len(rows) >= 4096 { return; }
+    let count = min(n,r.size-p);
+    if count != n { note(r,"Неполная секция " + name + "."); }
+    if va >= 0 { mapping(r,p,va,count); }
+    let title = if len(name) == 0 { "—" } else { name };
+    push(rows, f"[{q(title)},{p},{count},{va},{q(attrs)}]");
+}
+pub func block(r: Report, name: String, p: Int, n: Int, attrs: String) {
+    section(r,name,p,n,-1,attrs);
+}
+pub func symbol(r: Report, role: String, owner: String, name: String, va: Int, pos: Int) {
+    var a = r.symbols;
+    if len(a) < 50000 { push(a,f"[{q(role)},{q(owner)},{q(name)},{va},{pos}]"); }
+}
+pub func function_row(r: Report, name: String, pos: Int, va: Int, size: Int, origin: String) {
+    if pos < 0 || pos >= r.size { return; }
+    var a = r.functions;
+    if len(a) < 50000 { push(a,f"[{q(name)},{pos},{va},{min(max(0,size),r.size-pos)},{q(origin)}]"); }
+}
+
+pub func render(r: Report) -> String {
+    var attrs: Array<String> = [];
+    for name, value in r.meta { push(attrs,q(name) + ":" + q(value)); }
+    var maps: Array<String> = [];
+    for s in r.maps { push(maps,f"[{s.offset},{s.va},{s.length}]"); }
+    var out = ["\"format\":" + q(r.kind), "\"arch\":" + q(r.arch), "\"bits\":" + str(r.bits), "\"endian\":" + q(r.endian),
+               "\"base\":" + str(r.base), "\"entry\":" + str(r.entry), "\"start\":" + str(r.start),
+               "\"meta\":{" + join(attrs,",") + "}", "\"maps\":[" + join(maps,",") + "]",
+               "\"warnings\":[" + join(array_map(r.warnings,q),",") + "]",
+               "\"sections\":[" + join(r.sections,",") + "]", "\"fields\":[" + join(r.fields,",") + "]",
+               "\"symbols\":[" + join(r.symbols,",") + "]", "\"functions\":[" + join(r.functions,",") + "]",
+               "\"members\":[" + join(r.members,",") + "]", "\"resources\":[" + join(r.resources,",") + "]"];
+    return join(out,",");
+}

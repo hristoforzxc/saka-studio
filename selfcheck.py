@@ -1,0 +1,452 @@
+"""Exercise the packaged GUI and its workers without displaying windows or editing the user profile."""
+
+from pathlib import Path
+import hashlib
+import json
+import sys
+import tempfile
+import time
+import traceback
+
+from PySide6.QtCore import Qt, QEventLoop
+
+
+def run(app, output=None):
+    from app_info import NAME
+    from studio import Studio, profile_path
+    from workbench import DEMO
+    import zipfile
+    from reports import prepare, json_report, html_report, write_file
+    from quickjump import QuickJump, matches
+    from analysis import to_va, to_offset
+
+    errors = []
+    result = {"checks": []}
+    original = sys.excepthook
+
+    def handle(*args):
+        errors.append("".join(traceback.format_exception(*args)))
+
+    def verify(value, name):
+        if not value:
+            raise RuntimeError(name)
+        result["checks"].append(name)
+
+    def jump(text):
+        dlg = QuickJump(w)
+        dlg.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen, True)
+        dlg.query.setText(text)
+        dlg.query.returnPressed.emit()
+        dlg.deleteLater()
+        wait()
+
+    def wait():
+        deadline = time.monotonic() + 120
+        cycles = 0
+        while cycles < 4 or w.job.process is not None or w.discovery.process is not None:
+            app.processEvents(QEventLoop.ProcessEventsFlag.AllEvents, 50)
+            if errors:
+                raise RuntimeError(errors[0])
+            if w.notice.isVisible():
+                raise RuntimeError(w.error.text())
+            if time.monotonic() > deadline:
+                raise TimeoutError(w.activity.text())
+            time.sleep(0.01)
+            cycles += 1
+
+    sys.excepthook = handle
+    w = None
+    try:
+        with tempfile.TemporaryDirectory(prefix="SakaCheck-", ignore_cleanup_errors=True) as temp:
+            work = Path(temp)
+            try:
+                w = Studio(settings_file=work / "test.ini")
+                w.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen, True)
+                w.resize(1280, 720)
+                w.show()
+                wait()
+                verify(
+                    w.windowTitle() == app.applicationName() == w.brand.text() == NAME
+                    and not w.brand.icon().pixmap(20, 20).isNull()
+                    and w.home.no_recent.isVisible(),
+                    "product name and icon",
+                )
+                previous = work / "NEON Studio" / "studio.ini"
+                previous.parent.mkdir()
+                previous.write_bytes(b"[General]\nseenDemo=true\n")
+                copied = profile_path(work)
+                preserved = copied.read_bytes() == previous.read_bytes()
+                copied.write_bytes(b"[General]\nseenDemo=false\n")
+                verify(
+                    preserved
+                    and profile_path(work) == work / NAME / "studio.ini"
+                    and copied.read_bytes() != previous.read_bytes(),
+                    "preserve previous profile",
+                )
+                w.open_demo()
+                wait()
+                verify(w.windowTitle().endswith(" — " + NAME), "document title")
+                report = w.report
+                result.update(
+                    engine=report["engine"],
+                    format=report["format"],
+                    functions=len(w.navigator.bounds),
+                    fields=len(report["fields"]),
+                    instructions=len(w.code.raw_rows),
+                    catalog=len(w.catalog.records),
+                )
+                verify(w.current == "code" and w.code.raw_rows and report["engine"] == "Sakust", "open demo")
+                verify(report["sha256"] == hashlib.sha256(DEMO.read_bytes()).hexdigest(), "SHA-256")
+                verify(
+                    w.position == report["start"]
+                    and to_offset(report, to_va(report, w.position)) == w.position,
+                    "entry VA",
+                )
+                verify(bool(report["fields"]) and bool(w.navigator.bounds), "headers and functions")
+                i = next(
+                    i for i, r in enumerate(w.code.raw_rows) if r[6] == "branch" and r[8] in w.code.indices
+                )
+                w.code.table.selectRow(i)
+                r = w.code.table.current()
+                verify(
+                    w.outputs.model.selected == r[0] and w.outputs.model.length == len(bytes.fromhex(r[2])),
+                    "linked bytes",
+                )
+                w.code.toggle_graph()
+                wait()
+                verify(
+                    w.code.graph_mode and r[0] in w.code.graph.nodes and len(w.code.graph.nodes) > 1,
+                    "flow graph",
+                )
+                w.code.references()
+                verify(bool(w.outputs.refs.grid.rows) and w.outputs.currentIndex() == 1, "local references")
+                w.code.toggle_graph()
+                w.code.follow()
+                wait()
+                verify(w.position == r[8], "direct jump")
+                w.history(-1)
+                wait()
+                verify(w.position == r[0], "back")
+                w.store_notes({r[0]: "Тест <note>"})
+                jump("тест <note>")
+                verify(w.current == "hex" and w.position == r[0], "jump to bookmark")
+                jump(f"VA:0x{report['entry']:X}")
+                verify(w.current == "code" and w.position == report["start"], "quick VA")
+                jump(f"RVA:0x{r[1] - report['base']:X}")
+                verify(w.position == r[0] and w.code.table.current()[0] == r[0], "quick RVA")
+                jump("file:0x10")
+                verify(w.position == 16 and w.current == "hex", "quick file offset")
+                w.history(-1)
+                wait()
+                verify(w.current == "code" and w.position == r[0], "HEX to code history")
+                invalid = matches(w, "VA:0xFFFFFFFFFFFFFFFF")
+                verify(not invalid, "unmapped VA")
+                annotation = work / "Разметка.json"
+                w.navigator.aliases[str(r[0])] = "ветвление_пример"
+                write_file(annotation, w.annotation_bytes(), [DEMO])
+                w.navigator.aliases.clear()
+                w.store_notes({0: "Сохранить"})
+                w.load_annotations(annotation)
+                verify(
+                    dict(w.notes_data) == {0: "Сохранить", r[0]: "Тест <note>"}
+                    and w.navigator.names[r[0]] == "ветвление_пример",
+                    "merge annotations",
+                )
+                jump("ветвление_пример")
+                verify(w.current == "code" and w.position == r[0], "jump to local name")
+                w.focus_search()
+                w.code.find_query.setText("call")
+                w.find_next(False)
+                a = w.position
+                w.find_next(False)
+                b = w.position
+                w.find_next(True)
+                verify(
+                    a != b and a == w.position and len(w.code.table.hits) > 1,
+                    "listing search in both directions",
+                )
+                w.code.find_query.setText("ветвление_пример")
+                w.find_next(False)
+                w.escape()
+                verify(
+                    w.position == r[0] and not w.code.find_bar.isVisible() and not w.code.table.hits,
+                    "find annotation and close search",
+                )
+                w.dark_action.trigger()
+                w.focus_action.trigger()
+                w.focus_action.trigger()
+                wait()
+                verify(
+                    w.theme == "dark" and all(d.isVisible() for d in w.docks) and not w.grab().isNull(),
+                    "theme and panels",
+                )
+                w.go("fields")
+                w.fields.table.selectRow(0)
+                w.fields.table.picked.emit(w.fields.table.current())
+                verify(w.current == "hex" and w.position == 0 and w.hex.model.length == 2, "field to bytes")
+                w.hex.query.setText("4D5A")
+                w.hex.search()
+                wait()
+                verify(w.hex.last_hit == 0, "byte search")
+                w.diff.compare(DEMO)
+                wait()
+                verify(w.diff.data["changed"] == 0 and w.diff.data["count"] == 0, "identical files")
+                data = prepare(
+                    w.display_name, dict(report, aliases=w.navigator.aliases), w.notes_data, w.diff
+                )
+                html = html_report(data).decode("utf8")
+                verify(f"<title>{NAME} · " in html and 'src="data:image/png;base64,' in html, "report logo")
+                verify(
+                    json.loads(json_report(data))["bookmarks"][1]["offset"] == r[0]
+                    and "&lt;note&gt;" in html
+                    and "ветвление_пример" in html
+                    and all(
+                        f'id="{part}"' in html for part in ("fields", "aliases", "functions", "comparison")
+                    ),
+                    "reports",
+                )
+                p = work / "Пример с пробелом.bin"
+                p.write_bytes("Привет, мир!".encode() + b"\x00" + "Привет, мир!".encode("utf-16-le"))
+                w.open_path(p)
+                w.escape()
+                wait()
+                verify(
+                    w.path == DEMO and w.report is report and not w.job.process, "cancel preserves document"
+                )
+                w.open_path(work / "отсутствует")
+                verify(w.notice.isVisible() and w.report is report, "unavailable file")
+                w.escape()
+                w.open_path(p)
+                wait()
+                verify(w.report["size"] == p.stat().st_size and w.path == p, "Unicode path")
+                verify(
+                    w.report["strings"]
+                    == [[0, "UTF-8", 21, "Привет, мир!"], [22, "UTF-16 LE", 24, "Привет, мир!"]],
+                    "Sakust UTF-8 and UTF-16",
+                )
+                w.load_annotations(annotation)
+                verify(
+                    w.notice.isVisible() and not w.notes_data and not w.navigator.aliases,
+                    "reject mismatched SHA-256",
+                )
+                w.escape()
+                jump("utf-16 привет")
+                verify(
+                    w.current == "hex" and w.position == 22 and w.hex.model.length == 24,
+                    "jump to Unicode string",
+                )
+                bundle = work / "Архив.zip"
+                with zipfile.ZipFile(bundle, "w") as f:
+                    f.writestr("samples/запись.txt", "Содержимое")
+                w.open_path(bundle)
+                wait()
+                jump("запись.txt")
+                verify(
+                    w.path.read_text(encoding="utf8") == "Содержимое" and len(w.parents) == 1,
+                    "quick archive member",
+                )
+                w.open_parent()
+                wait()
+                verify(w.path == bundle and w.current == "archive", "return to archive")
+                w.right_dock.hide()
+                w.close()
+                app.processEvents()
+                w = Studio(settings_file=work / "test.ini")
+                w.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen, True)
+                w.show()
+                wait()
+                w.open_demo()
+                wait()
+                verify(
+                    w.theme == "dark" and w.right_dock.isHidden() and not w.left_dock.isHidden(),
+                    "restore layout",
+                )
+                verify(
+                    dict(w.notes_data)[r[0]] == "Тест <note>"
+                    and w.navigator.names[r[0]] == "ветвление_пример",
+                    "restore annotations",
+                )
+                w.reset_layout()
+                wait()
+                verify(all(d.isVisible() for d in w.docks), "reset layout")
+                w.clear_document()
+                wait()
+                verify(not w.report and not w.code.raw_rows and not w.outputs.model.total, "close")
+                folder = work / "Проект с пробелом"
+                nested = folder / "data"
+                nested.mkdir(parents=True)
+                first, second, third = folder / "a.txt", folder / "b.txt", nested / "настройки.json"
+                first.write_bytes("Копия файла".encode())
+                second.write_bytes(first.read_bytes())
+                third.write_bytes('{"ключ":"значение","enabled":true}'.encode())
+                w.open_files([str(folder)])
+                wait()
+                project = w.project
+                verify(
+                    w.current == "project"
+                    and len(project.files) == 3
+                    and not project.issues
+                    and not w.report,
+                    "folder and subdirectory",
+                )
+                project.by_copy.setCurrentIndex(1)
+                verify(
+                    len(project.inventory.table.grid.rows) == 2
+                    and set(r[3] for r in project.inventory.table.grid.rows) == {2},
+                    "duplicates by content",
+                )
+                from PySide6.QtCore import QItemSelectionModel
+
+                table = project.inventory.table
+                table.selectRow(0)
+                table.selectionModel().select(
+                    table.grid.index(1, 0),
+                    QItemSelectionModel.SelectionFlag.Select | QItemSelectionModel.SelectionFlag.Rows,
+                )
+                project.pair_btn.click()
+                wait()
+                verify(w.current == "diff" and w.diff.data["changed"] == 0, "project selection to comparison")
+                w.history(-1)
+                wait()
+                verify(w.current == "project" and len(project.files) == 3, "return to project")
+                project.scope.setCurrentIndex(1)
+                project.query.setText("Копия")
+                project.query.returnPressed.emit()
+                wait()
+                verify(len(project.hits.table.grid.rows) == 2, "search filtered files")
+                project.scope.setCurrentIndex(0)
+                project.query.setText("значение")
+                project.find_btn.click()
+                wait()
+                hits = project.hits.table.grid.rows
+                verify(
+                    len(hits) == 1
+                    and hits[0][1] == third.read_bytes().find("значение".encode())
+                    and hits[0][-1] == str(third),
+                    "project search in UTF-8",
+                )
+                project.hits.table.picked.emit(hits[0])
+                wait()
+                verify(
+                    w.current == "hex"
+                    and w.path == third
+                    and w.position == hits[0][1]
+                    and w.hex.model.length == len("значение".encode()),
+                    "search result to byte range",
+                )
+                w.go("data_view")
+                w.focus_search()
+                w.data_view.search.setText("значение")
+                w.data_view.listing.first()
+                verify(
+                    w.current == "data_view"
+                    and len(w.data_view.table.grid.order) == 1
+                    and w.data_view.preview.toPlainText() == "значение",
+                    "JSON preview and filter",
+                )
+                verify(
+                    w.navigator.text_index and len(w.navigator.parts.grid.rows) == 3,
+                    "structured navigation index",
+                )
+                w.navigator.parts.picked.emit(w.navigator.parts.grid.rows[2])
+                verify(
+                    w.data_view.table.current()[1] == "$.enabled"
+                    and w.data_view.preview.toPlainText() == "true",
+                    "navigate to JSON field outside filter",
+                )
+                w.navigator.parts.picked.emit(w.navigator.parts.grid.rows[1])
+                w.data_view.jump_button.click()
+                wait()
+                verify(
+                    w.current == "hex"
+                    and w.position == hits[0][1] - 1
+                    and w.hex.model.length == hits[0][2] + 2,
+                    "JSON value to original bytes",
+                )
+                w.go("project")
+                snapshot = work / "before.saka"
+                project.save_snapshot(snapshot)
+                wait()
+                project.clear()
+                w.open_files([str(snapshot)])
+                wait()
+                verify(
+                    len(project.files) == 3 and not w.job.process and project.source_file,
+                    "save and reopen snapshot",
+                )
+                existing = project.files
+                project.refresh()
+                w.escape()
+                wait()
+                verify(project.files is existing and not w.job.process, "cancel rescan preserves snapshot")
+                project.save_snapshot(first)
+                verify(
+                    w.notice.isVisible() and first.read_bytes() == second.read_bytes(),
+                    "protect project files from export",
+                )
+                w.escape()
+                first.write_text("Обновление", encoding="utf8")
+                second.rename(folder / "renamed.txt")
+                third.unlink()
+                (folder / "new.csv").write_bytes(b"item;price\r\nbanana;150\r\n")
+                w.reload()
+                wait()
+                verify(
+                    {r[0] for r in project.delta.table.grid.rows}
+                    == {"Изменён", "Удалён", "Добавлен", "Переименован"},
+                    "compare four kinds of changes",
+                )
+                project.by_kind.setCurrentText("CSV")
+                project.inventory.table.picked.emit(project.inventory.table.grid.rows[0])
+                wait()
+                verify(
+                    w.current == "data_view"
+                    and w.data_view.mode.currentText() == "CSV"
+                    and w.data_view.table.grid.rows[1][2:4] == ("banana", "150"),
+                    "CSV automatic view",
+                )
+                w.clear_document()
+                wait()
+                verify(
+                    w.current == "project" and len(project.files) == 3 and not w.data_view.available,
+                    "close file preserves project",
+                )
+                revision = work / "новая таблица.csv"
+                revision.write_bytes(b"item;price\r\norange;140\r\nbanana;150\r\n")
+                w.open_files([str(folder / "new.csv"), str(revision)])
+                wait()
+                verify(
+                    w.current == "diff"
+                    and w.diff.view.currentIndex() == 1
+                    and len(w.diff.text_rows.table.grid.rows) == 1
+                    and w.diff.text_rows.table.grid.rows[0][4] == "orange;140",
+                    "align inserted text line",
+                )
+                html = html_report(prepare(w.display_name, w.report, [], w.diff)).decode("utf-8")
+                verify("orange;140" in html and "Построчное сравнение" in html, "text differences in HTML")
+                w.diff.view.setCurrentIndex(0)
+                verify(
+                    w.diff.listing.isVisible() and w.diff.listing.table.grid.rows,
+                    "switch back to byte comparison",
+                )
+                result["ok"] = True
+            finally:
+                if w is not None:
+                    w.close()
+                    app.processEvents()
+    except Exception:
+        result.update(ok=False, error=traceback.format_exc())
+    finally:
+        sys.excepthook = original
+    if errors:
+        result.update(ok=False, guiErrors=errors)
+    body = json.dumps(result, ensure_ascii=False, indent=2)
+    if output:
+        try:
+            with Path(output).open("x", encoding="utf8") as f:
+                f.write(body)
+        except OSError:
+            return 2
+    elif sys.stdout is not None:
+        print(body)
+    return 0 if result.get("ok") else 1

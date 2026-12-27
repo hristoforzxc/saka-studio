@@ -1,0 +1,113 @@
+// A single, sequential read feeds CNG, the histogram and all local entropy bars.
+import std.fs;
+import std.binary;
+import std.result;
+
+pub extern func file_metric(path: String, which: Int) -> Int;
+extern func digest_start() -> Bool;
+extern func digest_feed(data: Bytes) -> Bool;
+extern func digest_finish() -> Bool;
+extern func digest_at(i: Int) -> Int;
+extern func digest_close();
+extern func logarithm2(x: Float) -> Float;
+
+pub struct Scan {
+    size: Int;
+    step: Int;
+    mtime: Int;
+    entropy: Float;
+    hash: String;
+    histogram: Array<Int>;
+    heat: Array<Float>;
+    prefix: Bytes;
+}
+
+pub func entropy(freq: Array<Int>, n: Int) -> Float {
+    if n == 0 { return 0.0; }
+    var sum = 0.0;
+    for count in freq {
+        if count > 0 {
+            let p = to_float(count) / to_float(n);
+            sum = sum - p * logarithm2(p);
+        }
+    }
+    return to_float(to_int(sum * 100000000.0 + 0.5)) / 100000000.0;
+}
+
+func accumulate(data: Bytes, freq: Array<Int>) {
+    for b in data { freq[b] = freq[b] + 1; }
+}
+
+func merge(counts: Array<Int>, total: Array<Int>) {
+    for i in 0..256 {
+        total[i] = total[i] + counts[i];
+        counts[i] = 0;
+    }
+}
+
+pub func stable(path: String, size: Int, modified: Int) -> Bool {
+    return size == file_metric(path, 0) && modified == file_metric(path, 1);
+}
+
+pub func read_file(path: String, keep: Int) -> std.result.Result<Scan, String> {
+    let size = file_metric(path, 0);
+    let modified = file_metric(path, 1);
+    if size < 0 || modified < 0 { return ::Err("Файл недоступен или указан каталог."); }
+    let src = std.fs.open(path);
+    if !src.ok { return ::Err("Не удалось открыть файл. " + src.error); }
+    defer std.fs.close(src.value);
+    if !digest_start() { return ::Err("Не удалось открыть SHA-256 в Windows CNG."); }
+    defer digest_close();
+    var total = array_filled(256, 0);
+    var counts = array_filled(256, 0);
+    var bars: Array<Float> = [];
+    var retained: Array<Bytes> = [];
+    let step = if size == 0 { 1 } else { (size - 1) / 192 + 1 };
+    var offset = 0;
+    var used = 0;
+    while true {
+        let chunk = std.fs.read(src.value, 2097152);
+        if !chunk.ok { return ::Err(chunk.error); }
+        if chunk.done { break; }
+        let data = chunk.value;
+        if len(data) > size - offset { return ::Err("Файл вырос во время чтения."); }
+        if !digest_feed(data) { return ::Err("Ошибка SHA-256 при чтении блока."); }
+        if offset < keep { push(retained, slice(data, 0, min(len(data), keep - offset))); }
+        var i = 0;
+        while i < len(data) {
+            let end = i + min(step - used, len(data) - i);
+            accumulate(slice(data, i, end), counts);
+            used = used + end - i;
+            i = end;
+            if used == step {
+                push(bars, entropy(counts, used));
+                merge(counts, total);
+                used = 0;
+            }
+        }
+        offset = offset + len(data);
+    }
+    if used > 0 {
+        push(bars, entropy(counts, used));
+        merge(counts, total);
+    }
+    if offset != size || !stable(path, size, modified) { return ::Err("Файл изменился во время анализа."); }
+    if !digest_finish() { return ::Err("Не удалось завершить SHA-256."); }
+    var digest: Array<Int> = [];
+    for i in 0..32 { push(digest, digest_at(i)); }
+    let head = if len(retained) == 1 { retained[0] } else { std.binary.join(retained, encode_utf8("")) };
+    return ::Ok(Scan { size: size, mtime: modified, step: step, entropy: entropy(total, size),
+                       hash: std.binary.hex(bytes_from(digest)), histogram: total, heat: bars, prefix: head });
+}
+
+pub func to_json(s: Scan) -> String {
+    let hist = join(array_map(s.histogram, (k) => str(k)), ",");
+    let heat = join(array_map(s.heat, (x) => str(x)), ",");
+    return f"\"size\":{s.size},\"sha256\":\"{s.hash}\",\"entropy\":{s.entropy},\"step\":{s.step},\"sampled\":false,\"heat\":[{heat}],\"histogram\":[{hist}]";
+}
+
+func test_known_entropy() {
+    assert(entropy([12, 12], 24) == 1.0, "alternating bytes");
+    assert(entropy(array_filled(256, 9), 2304) == 8.0, "uniform");
+    assert(entropy([42, 0], 42) == 0.0, "constant");
+}

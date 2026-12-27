@@ -1,0 +1,7 @@
+# Keep source checkouts byte-identical to the release on Windows and Unix.
+* -text
+*.png binary
+*.ico binary
+*.dll binary
+*.lib binary
+*.sample binary

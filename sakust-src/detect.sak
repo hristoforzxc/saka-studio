@@ -1,0 +1,72 @@
+import std.binary;
+import model;
+
+func signature(b: Bytes, p: Int, magic: String) -> Bool {
+    return model.room(b,p,len(magic)) && slice(b,p,p+len(magic)) == encode_utf8(magic);
+}
+func starts(b: Bytes, v: Array<Int>) -> Bool {
+    return len(b) >= len(v) && slice(b,0,len(v)) == bytes_from(v);
+}
+
+pub func identify(data: Bytes) -> String {
+    if len(data) == 0 { return "Пустой файл"; }
+    let b = slice(data,0,min(len(data),4096));
+    if signature(b,0,"MZ") { return "PE"; }
+    if starts(b,[127,69,76,70]) { return "ELF"; }
+    if starts(b,[202,254,186,190]) && len(b) >= 8 && std.binary.u16be(b,6) >= 45 { return "Java Class"; }
+    if len(b) >= 4 {
+        let m = std.binary.hex(slice(b,0,4));
+        for key in ["cefaedfe","feedface","cffaedfe","feedfacf","cafebabe","bebafeca","cafebabf","bfbafeca"] {
+            if m == key { return "Mach-O"; }
+        }
+        if m == "504b0304" || m == "504b0506" || m == "504b0708" { return "ZIP"; }
+        if m == "0061736d" { return "WebAssembly"; }
+        if m == "0a0d0d0a" { return "PCAPNG"; }
+        if m == "d4c3b2a1" || m == "a1b2c3d4" || m == "4d3cb2a1" || m == "a1b23c4d" { return "PCAP"; }
+        if m == "1a45dfa3" { return "Matroska"; }
+        if m == "1b4c7561" { return "Lua"; }
+        if m == "03022307" || m == "07230203" { return "SPIR-V"; }
+        if m == "7f434743" { return "CGC"; }
+        if m == "4243c0de" { return "LLVM BC"; }
+        if m == "28b52ffd" { return "Zstandard"; }
+        if m == "04224d18" { return "LZ4"; }
+        if m == "00010000" { return "TrueType"; }
+    }
+    if signature(b,4,"ftyp") { return "ISO BMFF"; }
+    if signature(b,0,"RIFF") {
+        let key = model.part(b,8,4);
+        if key == "WAVE" || key == "WEBP" || key == "AVI " { return trim(key); }
+        return "RIFF";
+    }
+    if signature(b,0,"dex\n") { return "DEX"; }
+    if starts(b,[137,80,78,71,13,10,26,10]) { return "PNG"; }
+    if starts(b,[255,216,255]) { return "JPEG"; }
+    if signature(b,0,"GIF87a") || signature(b,0,"GIF89a") { return "GIF"; }
+    if signature(b,0,"BM") { return "BMP"; }
+    if signature(b,0,"%PDF-") { return "PDF"; }
+    if signature(b,0,"SQLite format 3") && len(b)>=16 && byte_at(b,15)==0 { return "SQLite"; }
+    if starts(b,[31,139]) { return "GZIP"; }
+    if starts(b,[55,122,188,175,39,28]) { return "7-Zip"; }
+    if starts(b,[82,97,114,33,26,7]) { return "RAR"; }
+    if starts(b,[253,55,122,88,90,0]) { return "XZ"; }
+    if signature(b,0,"BZh") { return "BZip2"; }
+    if signature(b,257,"ustar") { return "TAR"; }
+    if signature(b,0,"fLaC") { return "FLAC"; }
+    if signature(b,0,"ID3") { return "MP3"; }
+    if signature(b,0,"OggS") { return "Ogg"; }
+    if signature(b,0,"UnityFS") { return "UnityFS"; }
+    if signature(b,0,"Microsoft C/C++ MSF") { return "PDB"; }
+    if signature(b,0,"MDMP") { return "Minidump"; }
+    if signature(b,0,"!<arch>\n") { return "ar"; }
+    if signature(b,0,"OTTO") { return "OpenType"; }
+    if starts(b,[255,254,0,0]) { return "Текст UTF-32 LE"; }
+    if starts(b,[0,0,254,255]) { return "Текст UTF-32 BE"; }
+    if starts(b,[255,254]) { return "Текст UTF-16 LE"; }
+    if starts(b,[254,255]) { return "Текст UTF-16 BE"; }
+    for x in b { if x < 9 || (x > 13 && x < 32) { return "Двоичный файл"; } }
+    for extra in 0..4 {
+        if extra >= len(b) || (extra > 0 && len(b) == len(data)) { break; }
+        if try_decode_utf8(slice(b,0,len(b)-extra)).ok { return "Текст UTF-8"; }
+    }
+    return "Двоичный файл";
+}

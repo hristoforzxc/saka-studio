@@ -1,0 +1,157 @@
+// Full-file search and comparison. Neither operation writes to the input files.
+import std.fs;
+import std.result;
+import std.search;
+import std.binary;
+import model;
+import scan;
+
+// Find the rightmost match without collecting repeated hits in an unbounded array.
+func rightmost(b: Bytes, needle: Bytes, start: Int) -> Int {
+    var hit = std.search.find_bytes(b,needle,start);
+    if hit < 0 { return -1; }
+    var bound = len(b) - len(needle);
+    while hit < bound {
+        let mid = hit + (bound-hit+1)/2;
+        let x = std.search.find_bytes(slice(b,0,bound+len(needle)),needle,mid);
+        if x < 0 { bound = mid-1; } else { hit = x; }
+    }
+    return hit;
+}
+
+pub func locate(path: String, needle: Bytes, start: Int, reverse: Bool) -> std.result.Result<Int,String> {
+    if len(needle) == 0 || len(needle) > 1048576 { return ::Err("Размер образца должен быть от 1 байта до 1 МиБ."); }
+    let size = scan.file_metric(path,0);
+    let modified = scan.file_metric(path,1);
+    if size < 0 || modified < 0 { return ::Err("Файл недоступен."); }
+    let src = std.fs.open(path);
+    if !src.ok { return ::Err(src.error); }
+    defer std.fs.close(src.value);
+    let empty = encode_utf8("");
+    var tail = empty;
+    var offset = 0;
+    var result = -1;
+    var wrap = -1;
+    let pivot = min(size,max(-1,start));
+    while offset < size {
+        let chunk = std.fs.read(src.value,1048576);
+        if !chunk.ok { return ::Err(chunk.error); }
+        if chunk.done { return ::Err("Файл стал короче во время поиска."); }
+        let data = if len(tail)>0 { std.binary.join([tail,chunk.value],empty) } else { chunk.value };
+        let begin = offset - len(tail);
+        offset = offset + len(chunk.value);
+        let last = len(data) - len(needle);
+        if last >= 0 {
+            if reverse {
+                let hi = min(last,pivot-begin);
+                if hi >= 0 {
+                    let m = rightmost(slice(data,0,hi+len(needle)),needle,0);
+                    if m >= 0 { result = begin+m; }
+                }
+                if result >= 0 && hi < last { break; }
+                if result < 0 && hi < last {
+                    let m = rightmost(data,needle,max(0,hi+1));
+                    if m >= 0 { wrap = begin+m; }
+                }
+            } else {
+                let lo = max(0,pivot-begin);
+                if lo <= last {
+                    let m = std.search.find_bytes(data,needle,lo);
+                    if m >= 0 { result = begin+m; break; }
+                }
+                if wrap < 0 && lo > 0 {
+                    let m = std.search.find_bytes(data,needle,0);
+                    if m >= 0 { wrap = begin+m; }
+                }
+            }
+        }
+        tail = copy_bytes(slice(data,max(0,len(data)-len(needle)+1),len(data)));
+    }
+    if !scan.stable(path,size,modified) { return ::Err("Файл изменился во время поиска."); }
+    return ::Ok(if result < 0 { wrap } else { result });
+}
+
+func preview(raw: Array<U8>) -> String {
+    let s = std.binary.hex(bytes_from(raw));
+    var v: Array<String> = [];
+    for i in 0..len(raw) { push(v,slice(s,i*2,i*2+2)); }
+    return join(v," ");
+}
+
+func record(rows: Array<String>, start: Int, end: Int, a: Array<U8>, b: Array<U8>) {
+    if len(rows) >= 15000 { return; }
+    var items = rows;
+    push(items,f"[{start},{end-start},{model.q(preview(a))},{model.q(preview(b))}]");
+}
+
+pub func compare(path: String, other: String) -> std.result.Result<String,String> {
+    let a_size = scan.file_metric(path,0);
+    let b_size = scan.file_metric(other,0);
+    let a_time = scan.file_metric(path,1);
+    let b_time = scan.file_metric(other,1);
+    if a_size < 0 || b_size < 0 || a_time < 0 || b_time < 0 { return ::Err("Файл сравнения недоступен."); }
+    let one = std.fs.open(path);
+    if !one.ok { return ::Err(one.error); }
+    defer std.fs.close(one.value);
+    let two = std.fs.open(other);
+    if !two.ok { return ::Err(two.error); }
+    defer std.fs.close(two.value);
+    let total = max(a_size,b_size);
+    var rows: Array<String> = [];
+    var left: Array<U8> = [];
+    var right: Array<U8> = [];
+    var changed = 0;
+    var count = 0;
+    var pos = 0;
+    var start = -1;
+    while pos < total {
+        let length = min(1048576,total-pos);
+        let first = std.fs.read(one.value,length);
+        let second = std.fs.read(two.value,length);
+        if !first.ok { return ::Err(first.error); }
+        if !second.ok { return ::Err(second.error); }
+        let a = first.value;
+        let b = second.value;
+        if len(a) != max(0,min(a_size-pos,length)) || len(b) != max(0,min(b_size-pos,length)) {
+            return ::Err("Размер файла изменился во время сравнения.");
+        }
+        if a == b {
+            if start >= 0 {
+                record(rows,start,pos,left,right);
+                count = count+1;
+                start = -1;
+            }
+        } else {
+            let common = min(len(a),len(b));
+            for j in 0..length {
+                if j >= common || byte_at(a,j) != byte_at(b,j) {
+                    if start < 0 {
+                        start = pos+j;
+                        clear(left);
+                        clear(right);
+                    }
+                    if count < 15000 && pos+j-start < 16 {
+                        if j < len(a) { push(left,to_u8(byte_at(a,j))); }
+                        if j < len(b) { push(right,to_u8(byte_at(b,j))); }
+                    }
+                    changed = changed+1;
+                } else if start >= 0 {
+                    record(rows,start,pos+j,left,right);
+                    start = -1;
+                    count = count+1;
+                }
+            }
+        }
+        pos = pos+length;
+    }
+    if start >= 0 { record(rows,start,pos,left,right); count = count+1; }
+    if !scan.stable(path,a_size,a_time) || !scan.stable(other,b_size,b_time) { return ::Err("Файл изменился во время сравнения."); }
+    let values = join(rows,",");
+    return ::Ok("{" + f"\"count\":{count},\"changed\":{changed},\"other_size\":{b_size},\"regions\":[{values}]" + "}");
+}
+
+func test_overlaps() {
+    assert(rightmost(encode_utf8("ababa"),encode_utf8("aba"),0)==2,"overlap");
+    assert(rightmost(encode_utf8("aaaa"),encode_utf8("aa"),1)==2,"repeat");
+    assert(rightmost(encode_utf8("abc"),encode_utf8("cde"),0)==-1,"miss");
+}

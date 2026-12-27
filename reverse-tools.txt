@@ -1,0 +1,2242 @@
+﻿Инструменты реверс-инжиниринга
+Позиций в списке — 708
+
+Машинный код / Платформы анализа
+
+Ghidra [GUI, CLI] — Дизассемблирование, декомпиляция, типы данных, графы и пакетный анализ.
+https://github.com/NationalSecurityAgency/ghidra
+
+IDA Pro [GUI] — Интерактивная разметка кода и данных, ссылки и графы функций. Есть редакции Free и Home.
+https://hex-rays.com/ida-pro
+
+Binary Ninja [GUI, CLI, Библиотека] — Анализ функций через несколько уровней промежуточного представления BNIL.
+https://binary.ninja/
+
+radare2 [CLI] — Консольная среда для изучения инструкций, структур, секций и ссылок.
+https://github.com/radareorg/radare2
+
+Rizin [CLI] — Модульная среда для анализа файлов и машинного кода, основа Cutter.
+https://github.com/rizinorg/rizin
+
+Cutter [GUI] — Графическая оболочка Rizin с графами, декомпиляцией и отладчиком.
+https://github.com/rizinorg/cutter
+
+Hopper Disassembler [GUI] — Разбор машинного кода, псевдокод и графы функций для macOS и Linux.
+https://www.hopperapp.com/
+
+JEB [GUI] — Интерактивный анализ DEX, машинного кода и других форматов через модули.
+https://www.pnfsoftware.com/jeb/
+
+Relyze [GUI] — Изучение структуры PE и ELF, дизассемблирование и сравнение программ.
+https://www.relyze.com/
+
+B2R2 [Библиотека, CLI] — Инфраструктура на F# для чтения бинарных файлов, подъёма инструкций и анализа графов.
+https://github.com/B2R2-org/B2R2
+
+BAP [CLI, Библиотека] — Представление двоичных программ и анализ семантики инструкций на OCaml.
+https://github.com/BinaryAnalysisPlatform/bap
+
+ROSE [Библиотека] — Исследование программ через абстрактные синтаксические деревья исходного и двоичного кода.
+https://github.com/llnl/rose
+
+GTIRB [Библиотека] — Промежуточное представление бинарных программ для обмена графами и метаданными.
+https://github.com/GrammaTech/gtirb
+
+Ddisasm [CLI] — Восстановление символических ассемблерных представлений с использованием Datalog.
+https://github.com/GrammaTech/ddisasm
+
+
+Машинный код / Декомпиляция и представление кода
+
+Hex-Rays Decompiler [Плагин] — Преобразование функций в C-подобный псевдокод внутри IDA.
+https://hex-rays.com/decompiler
+
+RetDec [CLI, Библиотека] — Декомпиляция исполняемых файлов через представление LLVM.
+https://github.com/avast/retdec
+
+rev.ng [GUI, CLI] — Декомпиляция с восстановлением типов и интерактивным исследованием функций.
+https://github.com/revng/revng
+
+Boomerang [GUI, CLI] — Экспериментальный декомпилятор машинного кода в C.
+https://github.com/BoomerangDecompiler/boomerang
+
+Reko [GUI, CLI] — Декомпиляция и разбор программ для современных и исторических процессоров.
+https://github.com/uxmal/reko
+
+Snowman [GUI, Плагин] — Декомпилятор для нативного кода со встроенным просмотром графов.
+https://github.com/yegord/snowman
+
+Rizin-Ghidra [Плагин] — Подключение декомпилятора Ghidra к Rizin и Cutter.
+https://github.com/rizinorg/rz-ghidra
+
+r2ghidra [Плагин] — Декомпилятор Ghidra в консоли radare2.
+https://github.com/radareorg/r2ghidra
+
+r2dec [Плагин] — Вывод псевдокода функций в radare2.
+https://github.com/wargio/r2dec-js
+
+Remill [Библиотека] — Перевод семантики машинных инструкций в LLVM IR.
+https://github.com/lifting-bits/remill
+
+McSema [CLI] — Перенос программ в битовый код LLVM с помощью Remill.
+https://github.com/lifting-bits/mcsema
+
+fcd [CLI] — Экспериментальная декомпиляция программ x86 через LLVM.
+https://github.com/fay59/fcd
+
+RetDec IDA Plugin [Плагин] — Представление результата декомпиляции RetDec внутри IDA.
+https://github.com/avast/retdec-idaplugin
+
+SLEIGH [Библиотека] — Язык Ghidra для описания кодировок и семантики инструкций в p-code.
+https://ghidra.re/ghidra_docs/languages/html/sleigh.html
+
+pypcode [Библиотека] — Декодирование и перевод инструкций в p-code из Python через SLEIGH.
+https://github.com/angr/pypcode
+
+
+Машинный код / Декодеры и ассемблеры
+
+Capstone [Библиотека, CLI] — Мультиархитектурное декодирование инструкций и их операндов.
+https://github.com/capstone-engine/capstone
+
+Zydis [Библиотека, CLI] — Декодер, кодировщик и форматирование инструкций x86 и x86-64.
+https://github.com/zyantific/zydis
+
+Intel XED [Библиотека, CLI] — Эталонное кодирование и декодирование инструкций Intel x86.
+https://github.com/intelxed/xed
+
+iced-x86 [Библиотека] — Декодирование, разметка операндов и форматирование инструкций x86 и x64.
+https://github.com/icedland/iced
+
+BeaEngine [Библиотека] — Библиотека дизассемблирования x86, x64 и векторных расширений.
+https://github.com/BeaEngine/beaengine
+
+diStorm [Библиотека] — Декомпозиция команд x86 и AMD64 в структурированные записи.
+https://github.com/gdabah/distorm
+
+udis86 [Библиотека, CLI] — Библиотека и консольная утилита udcli для дизассемблирования x86.
+https://github.com/vmt/udis86
+
+bddisasm [Библиотека] — Декодер инструкций x86 и x64 от Bitdefender.
+https://github.com/bitdefender/bddisasm
+
+Keystone [Библиотека] — Сборка коротких последовательностей инструкций для разных архитектур.
+https://github.com/keystone-engine/keystone
+
+AsmJit [Библиотека] — Кодирование машинных команд из C++ и изучение генерации кода.
+https://github.com/asmjit/asmjit
+
+AsmTK [Библиотека] — Парсер ассемблерных текстов для AsmJit.
+https://github.com/asmjit/asmtk
+
+NASM [CLI] — Сборка x86 и x64, получение листингов для сопоставления с байтами.
+https://www.nasm.us/
+
+NDISASM [CLI] — Линейная дизассемблировка потока байтов x86 из комплекта NASM.
+https://www.nasm.us/doc/nasmab.html
+
+Yasm [CLI] — Модульный ассемблер с синтаксисом NASM и GAS.
+https://github.com/yasm/yasm
+
+flat assembler [CLI] — Ассемблер x86 и x64 для проверки кодировок команд.
+https://github.com/tgrysztar/fasm
+
+GNU as [CLI] — Ассемблер GNU Binutils с поддержкой разных архитектур.
+https://sourceware.org/binutils/docs/as/
+
+llvm-mc [CLI] — Проверка кодировок и дизассемблирование отдельных инструкций LLVM.
+https://llvm.org/docs/CommandGuide/llvm-mc.html
+
+llvm-mca [CLI] — Оценка пропускной способности участков ассемблера на модели процессора.
+https://llvm.org/docs/CommandGuide/llvm-mca.html
+
+Compiler Explorer [Веб] — Сопоставление исходников с ассемблером и промежуточными представлениями компиляторов.
+https://github.com/compiler-explorer/compiler-explorer
+
+
+Машинный код / Сравнение программ и ABI
+
+BinDiff [GUI, CLI] — Сопоставление функций и графов между двумя сборками программы.
+https://github.com/google/bindiff
+
+BinExport [Плагин] — Экспорт представления программы для последующего сравнения в BinDiff.
+https://github.com/google/binexport
+
+Diaphora [Плагин] — Сравнение баз анализа IDA по структуре и признакам функций.
+https://github.com/joxeankoret/diaphora
+
+Ghidra Version Tracking [Плагин] — Сопоставление версий и перенос имён, типов и комментариев.
+https://github.com/NationalSecurityAgency/ghidra/tree/master/Ghidra/Features/VersionTracking
+
+BSim [Плагин] — Индексирование и поиск функций со сходной структурой в Ghidra.
+https://github.com/NationalSecurityAgency/ghidra/tree/master/Ghidra/Features/BSim
+
+DarunGrim [GUI] — Историческая утилита сопоставления двоичных файлов и базовых блоков.
+https://github.com/ohjeongwook/DarunGrim
+
+diffoscope [CLI] — Рекурсивное сравнение сборок, архивов и внутренних форматов файлов.
+https://diffoscope.org/
+
+libabigail [Библиотека, CLI] — Исследование двоичных интерфейсов ELF и их совместимости.
+https://sourceware.org/libabigail/
+
+abidiff [CLI] — Отчёт об изменениях типов, функций и переменных между двумя ELF.
+https://sourceware.org/libabigail/manual/abidiff.html
+
+ABI Dumper [CLI] — Выгрузка описания ABI библиотек по отладочной информации.
+https://github.com/lvc/abi-dumper
+
+ABI Compliance Checker [CLI] — Проверка совместимости двух версий библиотеки на C или C++.
+https://github.com/lvc/abi-compliance-checker
+
+Bloaty McBloatface [CLI] — Сравнение размеров символов, секций и единиц компиляции.
+https://github.com/google/bloaty
+
+objdiff [GUI, CLI] — Сравнение объектных файлов на уровне функций, инструкций и релокаций.
+https://github.com/encounter/objdiff
+
+asm-differ [CLI] — Построчное сопоставление ассемблерного вывода при восстановлении исходников.
+https://github.com/simonlindholm/asm-differ
+
+
+Машинный код / Автоматизация и аннотации
+
+IDAPython [Плагин, Библиотека] — Управление базой анализа, функциями, типами и комментариями IDA из Python.
+https://github.com/idapython/src
+
+IDA SDK [Библиотека] — Разработка загрузчиков форматов, модулей процессоров и расширений для IDA.
+https://github.com/HexRaysSA/ida-sdk
+
+PyGhidra [Библиотека] — Доступ к Java API Ghidra из CPython для автоматизации анализа.
+https://github.com/NationalSecurityAgency/ghidra/tree/master/Ghidra/Features/PyGhidra
+
+Ghidra Bridge [Библиотека] — Связь внешнего интерпретатора Python с открытым проектом Ghidra.
+https://github.com/justfoxing/ghidra_bridge
+
+Binary Ninja API [Библиотека] — Программная работа с функциями, типами и промежуточным кодом Binary Ninja.
+https://github.com/Vector35/binaryninja-api
+
+r2pipe [Библиотека] — Управление сеансом radare2 из скриптов и внешних программ.
+https://github.com/radareorg/radare2-r2pipe
+
+rz-pipe [Библиотека] — Вызов команд Rizin из программ на нескольких языках.
+https://github.com/rizinorg/rz-pipe
+
+BinSync [Плагин] — Обмен именами, типами и комментариями при совместном анализе.
+https://github.com/binsync/binsync
+
+Lighthouse [Плагин] — Визуализация покрытия исполняемого кода в IDA и Binary Ninja.
+https://github.com/gaasedelen/lighthouse
+
+Tenet [Плагин] — Просмотр записанной трассы выполнения с привязкой к дизассемблеру IDA.
+https://github.com/gaasedelen/tenet
+
+IDAClang [CLI, Плагин] — Импорт объявлений типов в IDA через парсер Clang.
+https://docs.hex-rays.com/9.0/user-guide/type-libraries/idaclang_tutorial
+
+Karta [Плагин] — Распознавание функций встроенных библиотек в бинарных файлах.
+https://github.com/CheckPointSW/Karta
+
+FLARE IDA [Плагин] — Набор расширений IDA для аннотирования функций, структур и данных.
+https://github.com/mandiant/flare-ida
+
+
+Машинный код / Графы и анализ потоков данных
+
+angr [Библиотека] — Построение графа потока управления и декомпиляция функций из Python.
+https://github.com/angr/angr
+
+PyVEX [Библиотека] — Подъём машинных инструкций в промежуточную форму VEX из Python.
+https://github.com/angr/pyvex
+
+Miasm [Библиотека] — Разбор инструкций, промежуточное представление и моделирование вычислений на Python.
+https://github.com/cea-sec/miasm
+
+LLVM opt [CLI] — Запуск проходов анализа и преобразования LLVM IR, получение графов функций.
+https://llvm.org/docs/CommandGuide/opt.html
+
+MLIR [Библиотека] — Изучение многоуровневых промежуточных представлений компиляторов и их диалектов.
+https://mlir.llvm.org/
+
+Clang AST Matchers [Библиотека] — Поиск конкретных языковых конструкций в синтаксическом дереве C и C++.
+https://clang.llvm.org/docs/LibASTMatchers.html
+
+Tree-sitter [CLI, Библиотека] — Построение синтаксического дерева для структурного анализа исходников и псевдокода.
+https://github.com/tree-sitter/tree-sitter
+
+ANTLR [CLI, Библиотека] — Генерация парсеров и деревьев разбора по формальной грамматике языка.
+https://github.com/antlr/antlr4
+
+Lark [Библиотека] — Описание и разбор синтаксиса неизвестного текстового формата в Python.
+https://github.com/lark-parser/lark
+
+Graphviz [CLI] — Автоматическая раскладка графов вызовов, переходов и зависимостей из формата DOT.
+https://graphviz.org/
+
+Gephi [GUI] — Визуализация и исследование больших графов связей и кластеров.
+https://github.com/gephi/gephi
+
+NetworkX [Библиотека] — Алгоритмы поиска компонент, путей и доминаторов в графах программы на Python.
+https://github.com/networkx/networkx
+
+Doxygen [CLI] — Восстановление структуры исходного проекта и диаграмм зависимостей и вызовов.
+https://github.com/doxygen/doxygen
+
+Sourcetrail [GUI] — Интерактивная графическая навигация по связям символов в исходниках. Проект архивирован.
+https://github.com/CoatiSoftware/Sourcetrail
+
+Understand [GUI] — Анализ архитектуры, метрик и графов зависимостей существующего кода.
+https://scitools.com/
+
+
+Машинный код / Специализированные расширения
+
+HexRaysPyTools [Плагин] — Восстановление и упорядочивание структур и классов в декомпиляторе Hex-Rays.
+https://github.com/igogo-x86/HexRaysPyTools
+
+Ghidra C++ Class Analyzer [Плагин] — Изучение RTTI, виртуальных таблиц и иерархий классов C++ в Ghidra.
+https://github.com/astrelsky/Ghidra-Cpp-Class-Analyzer
+
+Ghidra FunctionID [Плагин] — Сопоставление библиотечных функций по вычисленным признакам кода.
+https://github.com/NationalSecurityAgency/ghidra/tree/master/Ghidra/Features/FunctionID
+
+Ghidra Headless Analyzer [CLI] — Пакетный импорт и анализ программ в Ghidra с запуском сценариев из командной строки.
+https://github.com/NationalSecurityAgency/ghidra/blob/master/Ghidra/Features/Base/src/main/help/help/topics/HeadlessAnalyzer/HeadlessAnalyzer.htm
+
+Ghidra Debugger [Плагин] — Связь динамической отладки с разметкой функций и типов в статической базе Ghidra.
+https://github.com/NationalSecurityAgency/ghidra/tree/master/Ghidra/Debug/Debugger
+
+ReClass.NET [GUI] — Разметка полей и вложенных структур по их представлению в памяти программы.
+https://github.com/ReClassNET/ReClass.NET
+
+Class Informer [Плагин] — Разбор метаданных RTTI и аннотирование таблиц виртуальных методов MSVC в IDA.
+https://github.com/herosi/classinformer
+
+IDA Microcode Explorer [Плагин] — Исследование промежуточного представления функций на стадиях декомпиляции Hex-Rays.
+https://github.com/gaasedelen/lucid
+
+IDArling [Плагин] — Синхронизация изменений в базе IDA при совместном анализе.
+https://github.com/IDArlingTeam/IDArling
+
+GhidraDec [Плагин] — Использование декомпилятора Ghidra из базы IDA.
+https://github.com/GregoryMorse/GhidraDec
+
+
+Файлы и форматы / Hex-редакторы и сравнение байтов
+
+ImHex [GUI] — Редактор с языком шаблонов, визуализацией структур и сравнением областей.
+https://github.com/WerWolv/ImHex
+
+010 Editor [GUI] — Разбор файлов по Binary Templates и выполнение скриптов над полями.
+https://www.sweetscape.com/010editor/
+
+HxD [GUI] — Просмотр, поиск и редактирование двоичных данных в Windows.
+https://mh-nexus.de/en/hxd/ (ссылка не проверена)
+
+Hex Fiend [GUI] — Просмотр больших файлов и двоичных различий на macOS.
+https://github.com/HexFiend/HexFiend
+
+HexEd.it [Веб] — Шестнадцатеричный редактор для локальных файлов в браузере.
+https://hexed.it/
+
+WinHex [GUI] — Анализ файлов, дисковых образов и структур файловых систем в Windows.
+https://www.x-ways.net/winhex/
+
+wxHexEditor [GUI] — Редактирование крупных файлов и дисковых образов с закладками.
+https://github.com/EUA/wxHexEditor
+
+Okteta [GUI] — Шестнадцатеричный редактор KDE с инструментами разбора полей.
+https://apps.kde.org/okteta/
+
+GHex [GUI] — Просмотр и редактирование двоичных данных в GNOME.
+https://github.com/GNOME/ghex
+
+Bless [GUI] — Многовкладочный hex-редактор для GTK и Mono.
+https://github.com/afrantzis/bless
+
+Frhed [GUI] — Компактный редактор двоичных файлов для Windows.
+https://frhed.sourceforge.net/
+
+Synalyze It! [GUI] — Структурная разметка двоичных данных на macOS с помощью грамматик.
+https://www.synalysis.net/
+
+Hexinator [GUI] — Просмотр содержимого файлов по пользовательским грамматикам.
+https://hexinator.com/
+
+REHex [GUI] — Аннотирование диапазонов, структур и типов данных в файлах.
+https://github.com/solemnwarning/rehex
+
+radiff2 [CLI] — Сравнение двоичных данных и представлений кода из комплекта radare2.
+https://book.rada.re/tools/radiff2/intro.html
+
+VBinDiff [CLI] — Интерактивное побайтовое сравнение двух файлов в терминале.
+https://www.cjmweb.net/vbindiff/
+
+xxd [CLI] — Получение текстового hex-дампа и его обратное преобразование в байты.
+https://github.com/vim/vim/tree/master/src/xxd
+
+hexdump [CLI] — Форматированный вывод байтов и чисел с указанием смещения.
+https://man7.org/linux/man-pages/man1/hexdump.1.html
+
+od [CLI] — Вывод данных в восьмеричной, символьной и других формах.
+https://man7.org/linux/man-pages/man1/od.1.html
+
+hexyl [CLI] — Цветной просмотр байтов в терминале с выделением классов символов.
+https://github.com/sharkdp/hexyl
+
+bvi [CLI] — Терминальный двоичный редактор с командами в стиле vi.
+https://bvi.sourceforge.net/
+
+GNU poke [CLI] — Интерактивное описание, чтение и редактирование двоичных структур.
+https://jemarch.net/poke-4.3-manual/poke.html
+
+
+Файлы и форматы / Идентификация и описание форматов
+
+file / libmagic [CLI, Библиотека] — Определение формата по сигнатурам и признакам содержимого.
+https://github.com/file/file
+
+TrID [CLI] — Определение вероятного типа файла по базе двоичных признаков.
+https://mark0.net/soft-trid-e.html
+
+Detect It Easy [GUI, CLI] — Распознавание форматов, компиляторов и упаковщиков по сигнатурам и эвристикам.
+https://github.com/horsicq/Detect-It-Easy
+
+Magika [CLI, Библиотека] — Классификация типа файла по содержимому с помощью модели машинного обучения.
+https://github.com/google/magika
+
+DROID [GUI, CLI] — Идентификация файлов по сигнатурам реестра PRONOM.
+https://github.com/digital-preservation/droid
+
+Siegfried [CLI] — Пакетная идентификация типов файлов по базам PRONOM и MIME.
+https://github.com/richardlehane/siegfried
+
+Kaitai Struct [CLI, Библиотека] — Декларативное описание формата в KSY и генерация парсеров на разных языках.
+https://kaitai.io/
+
+Kaitai Web IDE [Веб] — Просмотр дерева полей и исходных байтов по описанию KSY.
+https://ide.kaitai.io/
+
+Construct [Библиотека] — Декларативные парсеры и сборка бинарных данных на Python.
+https://github.com/construct/construct
+
+Hachoir [Библиотека, CLI] — Извлечение структуры и метаданных мультимедийных и других файлов на Python.
+https://github.com/vstinner/hachoir
+
+Construct Editor [GUI] — Интерактивный разбор байтов по структурам Python Construct.
+https://github.com/timrid/construct-editor
+
+Nom [Библиотека] — Комбинаторы парсеров для разбора двоичных и текстовых форматов на Rust.
+https://github.com/rust-bakery/nom
+
+binrw [Библиотека] — Чтение и запись бинарных файлов по декларациям типов Rust.
+https://github.com/jam1garner/binrw
+
+Synalysis grammar files [Библиотека] — Готовые грамматики для разбора данных в Hexinator и Synalyze It!
+https://github.com/synalysis/Grammars
+
+Protoscope [CLI] — Показывает структуру сериализованных сообщений Protocol Buffers.
+https://github.com/protocolbuffers/protoscope
+
+protoc [CLI] — Компилятор схем и декодирование сообщений Protocol Buffers.
+https://github.com/protocolbuffers/protobuf
+
+flatc [CLI] — Разбор схем FlatBuffers и преобразование двоичных данных в JSON при наличии схемы.
+https://github.com/google/flatbuffers
+
+fq [CLI] — Исследование файлов и вложенных форматов через запросы в стиле jq.
+https://github.com/wader/fq
+
+ExifTool [CLI, Библиотека] — Чтение метаданных изображений, документов и мультимедиа.
+https://github.com/exiftool/exiftool
+
+MediaInfo [GUI, CLI] — Сводка по контейнерам, видеопотокам, кодекам и тегам.
+https://mediaarea.net/en/MediaInfo
+
+ffprobe [CLI] — Извлечение данных о потоках, пакетах, кадрах и контейнерах FFmpeg.
+https://ffmpeg.org/ffprobe.html
+
+qpdf [CLI, Библиотека] — Разбор объектов, ссылок и потоков внутри PDF.
+https://github.com/qpdf/qpdf
+
+mutool [CLI] — Исследование внутренних объектов, страниц и ресурсов PDF из MuPDF.
+https://mupdf.readthedocs.io/en/latest/tools/mutool.html
+
+
+Файлы и форматы / PE, COFF и ресурсы Windows
+
+PE-bear [GUI] — Разбор заголовков PE, директорий, импортов, экспортов и секций.
+https://github.com/hasherezade/pe-bear
+
+PE Tree [GUI] — Древовидный просмотр структуры PE с помощью pefile и PyQt.
+https://github.com/blackberry/pe_tree
+
+CFF Explorer [GUI] — Исследование исполняемых файлов PE, ресурсов и заголовков .NET.
+https://ntcore.com/?page_id=388
+
+PEStudio [GUI] — Статическая сводка по импортам, ресурсам, строкам и другим признакам PE.
+https://www.winitor.com/
+
+PE Explorer [GUI] — Инспекция PE, экспортируемых функций, зависимостей и ресурсов.
+https://www.heaventools.com/overview.htm
+
+bearparser [Библиотека] — Библиотека C++ для чтения полей PE, используется в PE-bear.
+https://github.com/hasherezade/bearparser
+
+PEiD (Python) [CLI, Библиотека] — Реализация определения компилятора и упаковщика PE по сигнатурам PEiD.
+https://github.com/packing-box/peid
+
+Resource Hacker [GUI, CLI] — Изучение и извлечение диалогов, значков, строк и других ресурсов PE.
+https://www.angusj.com/resourcehacker/
+
+RisohEditor [GUI] — Просмотр и редактирование ресурсов Win32 и RC-файлов.
+https://github.com/katahiromz/RisohEditor
+
+Dependencies [GUI, CLI] — Построение дерева зависимостей DLL с учётом Windows API Sets.
+https://github.com/lucasg/Dependencies
+
+Dependency Walker [GUI] — Исторический просмотр импортов и зависимостей модулей Windows.
+https://www.dependencywalker.com/
+
+DUMPBIN [CLI] — Чтение таблиц COFF, PE, экспортов DLL и содержимого библиотек Visual C++.
+https://learn.microsoft.com/en-us/cpp/build/reference/dumpbin-reference
+
+undname [CLI] — Восстановление читаемого имени C++ по декорированному символу MSVC.
+https://learn.microsoft.com/en-us/cpp/build/reference/decorated-names
+
+pefile [Библиотека] — Парсинг PE, секций и директорий данных в Python.
+https://github.com/erocarrera/pefile
+
+pe-parse [Библиотека] — Чтение Portable Executable программами на C и C++.
+https://github.com/trailofbits/pe-parse
+
+pe_bliss2 [Библиотека] — Библиотека C++ для чтения, проверки и представления структур PE.
+https://github.com/dragon-dreamer/pe_bliss2
+
+PortEx [Библиотека] — Библиотека Java для разбора PE и отображения структуры файла.
+https://github.com/struppigel/PortEx
+
+PE Tools [GUI] — Набор утилит изучения структур PE и модулей Windows.
+https://github.com/petoolse/petools
+
+readpe (pev) [CLI] — Сведения о заголовках и структуре исполняемых файлов через readpe и другие команды.
+https://github.com/mentebinaria/readpe
+
+
+Файлы и форматы / ELF, Mach-O и общие библиотеки
+
+LIEF [Библиотека] — Единый интерфейс C++, Python и Rust для PE, ELF, Mach-O и других форматов.
+https://github.com/lief-project/LIEF
+
+pyelftools [Библиотека] — Разбор ELF, таблиц символов и DWARF в Python.
+https://github.com/eliben/pyelftools
+
+ELFIO [Библиотека] — Заголовочная библиотека C++ для чтения и записи ELF.
+https://github.com/serge1/ELFIO
+
+elfutils [CLI, Библиотека] — Набор утилит и библиотек libelf, libdw для ELF и DWARF.
+https://sourceware.org/elfutils/
+
+ELFsh / ERESI [CLI] — Историческая интерактивная среда анализа ELF и машинного кода.
+https://github.com/thorkill/eresi
+
+elfx86exts [CLI] — Определение используемых расширений процессора в ELF и Mach-O на x86.
+https://github.com/pkgw/elfx86exts
+
+pax-utils lddtree [CLI] — Рекурсивный анализ зависимостей разделяемых библиотек ELF.
+https://github.com/gentoo/pax-utils
+
+patchelf [CLI] — Просмотр и изменение интерпретатора ELF, RPATH и зависимостей.
+https://github.com/NixOS/patchelf
+
+Goblin [Библиотека] — Парсинг ELF, Mach-O, PE и архивов объектных файлов на Rust.
+https://github.com/m4b/goblin
+
+object [Библиотека] — Унифицированное чтение секций и символов объектных файлов на Rust.
+https://github.com/gimli-rs/object
+
+MachOView [GUI] — Графическое изучение заголовков, команд загрузки и сегментов Mach-O.
+https://github.com/gdbinit/MachOView
+
+MachO-Explorer [GUI] — Просмотр внутренней структуры исполняемых файлов Apple.
+https://github.com/everettjf/MachOExplorer
+
+macholib [Библиотека] — Работа с Mach-O и зависимостями динамических библиотек на Python.
+https://github.com/ronaldoussoren/macholib
+
+MachO-Kit [Библиотека] — Структурный разбор Mach-O и двоичных данных Apple.
+https://github.com/DeVaukz/MachO-Kit
+
+jtool2 [CLI] — Анализ команд загрузки, символов и сегментов Mach-O.
+https://www.newosxbook.com/tools/jtool.html
+
+otool [CLI] — Просмотр библиотек, заголовков, команд загрузки и кода в Mach-O.
+https://github.com/apple-oss-distributions/cctools/tree/main/otool
+
+lipo [CLI] — Просмотр и выделение отдельных архитектур универсального файла Apple.
+https://github.com/apple-oss-distributions/cctools/blob/main/misc/lipo.c
+
+dyld_info [CLI] — Сведения о привязках, экспортах и загрузке Mach-O в dyld.
+https://github.com/apple-oss-distributions/dyld
+
+class-dump [CLI] — Восстановление объявлений классов Objective-C по метаданным Mach-O.
+https://github.com/nygard/class-dump
+
+swift-demangle [CLI] — Преобразование имён функций и типов Swift до читаемого представления.
+https://github.com/swiftlang/swift/tree/main/tools/swift-demangle
+
+
+Файлы и форматы / Символы, типы и отладочная информация
+
+pahole [CLI] — Показ размещения полей структур, выравнивания и промежутков по DWARF и BTF.
+https://github.com/acmel/dwarves
+
+dwarfdump [CLI] — Вывод отладочных записей DWARF из объектного файла средствами libdwarf.
+https://github.com/davea42/libdwarf-code
+
+Gimli [Библиотека] — Парсинг и создание отладочных данных DWARF на Rust.
+https://github.com/gimli-rs/gimli
+
+Microsoft DIA SDK [Библиотека] — Доступ к отладочным данным PDB через программные интерфейсы Visual Studio.
+https://learn.microsoft.com/en-us/visualstudio/debugger/debug-interface-access/debug-interface-access-sdk
+
+pdbparse [Библиотека] — Чтение потоков и записей PDB на Python.
+https://github.com/moyix/pdbparse
+
+pdb [Библиотека] — Доступ к типам и символам Microsoft PDB из Rust.
+https://github.com/getsentry/pdb
+
+PDB-Explorer [GUI] — Графический просмотр содержимого PDB и типов отладочной информации.
+https://github.com/xiaoxiaozhu5/pdb-explorer
+
+cvdump [CLI] — Вывод символов и записей CodeView от Microsoft.
+https://github.com/microsoft/microsoft-pdb/tree/master/cvdump
+
+SymChk [CLI] — Сопоставление символов и исполняемых файлов Windows.
+https://learn.microsoft.com/en-us/windows-hardware/drivers/debugger/symchk
+
+SymStore [CLI] — Организация локального хранилища символов для отладки сборок.
+https://learn.microsoft.com/en-us/windows-hardware/drivers/debugger/symstore
+
+DIA2Dump [CLI] — Пример Microsoft для чтения таблиц символов и типов PDB через DIA.
+https://learn.microsoft.com/en-us/visualstudio/debugger/debug-interface-access/dia2dump-sample
+
+rustfilt [CLI] — Деманглинг имён Rust в листингах и таблицах символов.
+https://github.com/luser/rustfilt
+
+
+Файлы и форматы / GNU Binutils
+
+objdump [CLI] — Дизассемблирование, сведения о секциях, релокациях и символах.
+https://sourceware.org/binutils/docs/binutils/objdump.html
+
+readelf [CLI] — Просмотр заголовков, сегментов, версий символов и динамических записей ELF.
+https://sourceware.org/binutils/docs/binutils/readelf.html
+
+nm [CLI] — Список определённых и внешних символов объекта или библиотеки.
+https://sourceware.org/binutils/docs/binutils/nm.html
+
+strings [CLI] — Извлечение печатных строк с возможностью показать смещения.
+https://sourceware.org/binutils/docs/binutils/strings.html
+
+addr2line [CLI] — Переход от адреса инструкции к имени функции, файлу и строке.
+https://sourceware.org/binutils/docs/binutils/addr2line.html
+
+c++filt [CLI] — Преобразование декорированных имён C++ в читаемые сигнатуры.
+https://sourceware.org/binutils/docs/binutils/c_002b_002bfilt.html
+
+objcopy [CLI] — Извлечение отдельных секций и преобразование объектных форматов.
+https://sourceware.org/binutils/docs/binutils/objcopy.html
+
+size [CLI] — Сводка размеров кода и данных по секциям.
+https://sourceware.org/binutils/docs/binutils/size.html
+
+ar [CLI] — Просмотр и извлечение объектов из статических библиотек .a.
+https://sourceware.org/binutils/docs/binutils/ar.html
+
+windres [CLI] — Преобразование текстовых и скомпилированных ресурсов Windows.
+https://sourceware.org/binutils/docs/binutils/windres.html
+
+dlltool [CLI] — Анализ связей между описанием экспортов DLL и библиотекой импорта.
+https://sourceware.org/binutils/docs/binutils/dlltool.html
+
+
+Файлы и форматы / Инструменты LLVM
+
+llvm-objdump [CLI] — Дизассемблирование и вывод данных объектных файлов средствами LLVM.
+https://llvm.org/docs/CommandGuide/llvm-objdump.html
+
+llvm-readobj [CLI] — Подробное структурированное представление заголовков, секций, символов и релокаций.
+https://llvm.org/docs/CommandGuide/llvm-readobj.html
+
+llvm-readelf [CLI] — Отчёт об объектах в стиле GNU readelf.
+https://llvm.org/docs/CommandGuide/llvm-readelf.html
+
+llvm-nm [CLI] — Список символов двоичных файлов, архивов и битового кода.
+https://llvm.org/docs/CommandGuide/llvm-nm.html
+
+llvm-cxxfilt [CLI] — Преобразование имён C++ в удобные для чтения сигнатуры.
+https://llvm.org/docs/CommandGuide/llvm-cxxfilt.html
+
+llvm-addr2line [CLI] — Восстановление расположения кода по адресам с интерфейсом addr2line.
+https://llvm.org/docs/CommandGuide/llvm-addr2line.html
+
+llvm-symbolizer [CLI] — Сопоставление адресов в стеке с функциями и исходниками.
+https://llvm.org/docs/CommandGuide/llvm-symbolizer.html
+
+llvm-dwarfdump [CLI] — Вывод и проверка записей отладочной информации DWARF.
+https://llvm.org/docs/CommandGuide/llvm-dwarfdump.html
+
+llvm-pdbutil [CLI] — Исследование низкоуровневых потоков и высокоуровневых данных PDB.
+https://llvm.org/docs/CommandGuide/llvm-pdbutil.html
+
+llvm-debuginfo-analyzer [CLI] — Логическое представление типов, областей видимости и других отладочных записей.
+https://llvm.org/docs/CommandGuide/llvm-debuginfo-analyzer.html
+
+dsymutil [CLI] — Сбор отладочной информации DWARF в пакет dSYM для Apple.
+https://llvm.org/docs/CommandGuide/dsymutil.html
+
+llvm-otool [CLI] — Просмотр заголовков и зависимостей Mach-O с интерфейсом otool.
+https://llvm.org/docs/CommandGuide/llvm-otool.html
+
+llvm-lipo [CLI] — Разделение универсальных файлов Mach-O по архитектуре.
+https://llvm.org/docs/CommandGuide/llvm-lipo.html
+
+llvm-objcopy [CLI] — Извлечение и преобразование секций объектных файлов.
+https://llvm.org/docs/CommandGuide/llvm-objcopy.html
+
+llvm-ar [CLI] — Просмотр архивов со статическими библиотеками и битовым кодом.
+https://llvm.org/docs/CommandGuide/llvm-ar.html
+
+llvm-size [CLI] — Раскладка размеров по секциям исполняемого файла.
+https://llvm.org/docs/CommandGuide/llvm-size.html
+
+llvm-strings [CLI] — Поиск читаемых строк в двоичных данных.
+https://llvm.org/docs/CommandGuide/llvm-strings.html
+
+llvm-dis [CLI] — Преобразование битового кода .bc в текстовый LLVM IR.
+https://llvm.org/docs/CommandGuide/llvm-dis.html
+
+llvm-bcanalyzer [CLI] — Разбор внутренней структуры битового потока LLVM.
+https://llvm.org/docs/CommandGuide/llvm-bcanalyzer.html
+
+llvm-diff [CLI] — Структурное сравнение модулей LLVM IR.
+https://llvm.org/docs/CommandGuide/llvm-diff.html
+
+llvm-extract [CLI] — Выделение функций или глобальных объектов из модуля LLVM.
+https://llvm.org/docs/CommandGuide/llvm-extract.html
+
+llvm-cov [CLI] — Построение отчётов о покрытии исполняемого кода.
+https://llvm.org/docs/CommandGuide/llvm-cov.html
+
+llvm-profdata [CLI] — Чтение, объединение и преобразование профилей выполнения.
+https://llvm.org/docs/CommandGuide/llvm-profdata.html
+
+llvm-exegesis [CLI] — Измерение задержек и пропускной способности машинных инструкций.
+https://llvm.org/docs/CommandGuide/llvm-exegesis.html
+
+
+Исполнение и память / Отладчики и запись выполнения
+
+x64dbg [GUI] — Пошаговая отладка программ Windows x64 и x86, стек и карта памяти.
+https://github.com/x64dbg/x64dbg
+
+WinDbg [GUI] — Отладка приложений, ядра и драйверов Windows, анализ аварийных дампов.
+https://learn.microsoft.com/en-us/windows-hardware/drivers/debugger/
+
+Time Travel Debugging [GUI, CLI] — Запись выполнения программы Windows и навигация по событиям записи в WinDbg.
+https://learn.microsoft.com/en-us/windows-hardware/drivers/debugger/time-travel-debugging-overview
+
+CDB [CLI] — Консольный отладчик Microsoft для пользовательских процессов и дампов.
+https://learn.microsoft.com/en-us/windows-hardware/drivers/debugger/debugging-using-cdb-and-ntsd
+
+KD [CLI] — Консольный отладчик ядра и драйверов Windows.
+https://learn.microsoft.com/en-us/windows-hardware/drivers/debugger/debugging-using-kd-and-ntkd
+
+Visual Studio Debugger [GUI] — Отладка смешанного управляемого и нативного кода, потоки и окна памяти.
+https://learn.microsoft.com/en-us/visualstudio/debugger/debugger-feature-tour
+
+OllyDbg [GUI] — Классический ассемблерный отладчик 32-разрядных программ Windows.
+https://www.ollydbg.de/
+
+RAD Debugger [GUI] — Отладка машинного кода Windows с просмотром типов, регистров и исходников.
+https://github.com/EpicGames/raddebugger
+
+RemedyBG [GUI] — Отладка приложений C и C++ в Windows с ассемблерным представлением.
+https://remedybg.itch.io/remedybg
+
+GDB [CLI] — Отладка нативных программ, регистры, стек, точки останова и core-файлы.
+https://sourceware.org/gdb/
+
+LLDB [CLI, Библиотека] — Отладчик проекта LLVM с API Python и поддержкой платформ Apple.
+https://lldb.llvm.org/
+
+CodeLLDB [Плагин] — Графический интерфейс LLDB в Visual Studio Code.
+https://github.com/vadimcn/codelldb
+
+EDB Debugger [GUI] — Графический отладчик для Linux с представлением машинных инструкций.
+https://github.com/eteran/edb-debugger
+
+GDB Dashboard [Плагин] — Текстовая панель регистров, ассемблера, стека и памяти в GDB.
+https://github.com/cyrus-and/gdb-dashboard
+
+GDBFrontend [Веб] — Браузерная оболочка GDB с совместной работой и визуализацией данных.
+https://github.com/rohanrhu/gdb-frontend
+
+gdbgui [Веб] — Веб-интерфейс к GDB для локальных сеансов отладки.
+https://github.com/cs01/gdbgui
+
+rr [CLI] — Детерминированная запись и повтор выполнения процессов Linux с навигацией назад.
+https://github.com/rr-debugger/rr
+
+Pernosco [Веб] — Интерактивное исследование сохранённых трасс rr через запросы и временную шкалу.
+https://pernos.co/
+
+UDB [CLI] — Обратная отладка Linux-приложений на C и C++.
+https://undo.io/products/udb/
+
+Delve [CLI] — Отладка программ Go с просмотром горутин и переменных.
+https://github.com/go-delve/delve
+
+TotalView [GUI] — Параллельная отладка приложений MPI, потоков и вычислений на GPU.
+https://totalview.io/
+
+
+Исполнение и память / Windows и Sysinternals
+
+Process Explorer [GUI] — Дерево процессов, открытые дескрипторы, DLL и потоки.
+https://learn.microsoft.com/en-us/sysinternals/downloads/process-explorer
+
+Process Monitor [GUI] — Хронология операций с файлами, реестром, процессами и потоками.
+https://learn.microsoft.com/en-us/sysinternals/downloads/procmon
+
+VMMap [GUI] — Разметка виртуальной памяти процесса по типу и занимаемому объёму.
+https://learn.microsoft.com/en-us/sysinternals/downloads/vmmap
+
+RAMMap [GUI] — Распределение физической памяти Windows по назначениям и файлам.
+https://learn.microsoft.com/en-us/sysinternals/downloads/rammap
+
+ProcDump [CLI] — Запись диагностических дампов процессов при заданных событиях.
+https://learn.microsoft.com/en-us/sysinternals/downloads/procdump
+
+DebugView [GUI] — Чтение отладочных сообщений приложений и драйверов Windows.
+https://learn.microsoft.com/en-us/sysinternals/downloads/debugview
+
+ListDLLs [CLI] — Список модулей, загруженных процессами, и сведений об их версиях.
+https://learn.microsoft.com/en-us/sysinternals/downloads/listdlls
+
+Handle [CLI] — Поиск открытых файловых и объектных дескрипторов в процессах.
+https://learn.microsoft.com/en-us/sysinternals/downloads/handle
+
+WinObj [GUI] — Просмотр пространства имён диспетчера объектов NT.
+https://learn.microsoft.com/en-us/sysinternals/downloads/winobj
+
+Sigcheck [CLI] — Просмотр сведений о версии, подписи и манифесте файла.
+https://learn.microsoft.com/en-us/sysinternals/downloads/sigcheck
+
+Sysinternals Strings [CLI] — Поиск строк ASCII и Unicode в файлах Windows.
+https://learn.microsoft.com/en-us/sysinternals/downloads/strings
+
+LiveKD [CLI] — Подключение средств отладки к работающему ядру Windows для диагностики.
+https://learn.microsoft.com/en-us/sysinternals/downloads/livekd
+
+Coreinfo [CLI] — Отчёт о поддерживаемых инструкциях, топологии CPU и кэшах.
+https://learn.microsoft.com/en-us/sysinternals/downloads/coreinfo
+
+WinDbg Samples [Плагин] — Примеры расширений и сценариев для программного доступа к данным отладчика Windows.
+https://github.com/microsoft/WinDbg-Samples
+
+System Informer [GUI] — Наблюдение за процессами, потоками, модулями и использованием ресурсов Windows.
+https://github.com/winsiderss/systeminformer
+
+Windows Performance Recorder [GUI, CLI] — Запись событий ETW для временного анализа работы системы.
+https://learn.microsoft.com/en-us/windows-hardware/test/wpt/windows-performance-recorder
+
+Windows Performance Analyzer [GUI] — Разбор ETL-трасс по процессам, потокам, стекам и интервалам времени.
+https://learn.microsoft.com/en-us/windows-hardware/test/wpt/windows-performance-analyzer
+
+PerfView [GUI] — Исследование стеков процессора, выделений памяти, сборки мусора и ETW.
+https://github.com/microsoft/perfview
+
+UIforETW [GUI] — Интерфейс для записи, упорядочивания и открытия трасс ETW.
+https://github.com/google/UIforETW
+
+Spy++ [GUI] — Просмотр иерархии окон Win32, свойств и сообщений.
+https://learn.microsoft.com/en-us/visualstudio/debugger/introducing-spy-increment
+
+Inspect.exe [GUI] — Отображение дерева элементов Windows UI Automation и их свойств.
+https://learn.microsoft.com/en-us/windows/win32/winauto/inspect-objects
+
+API Monitor [GUI] — Отображение вызовов API Windows, параметров и возвращаемых значений.
+https://www.rohitab.com/apimonitor (ссылка не проверена)
+
+
+Исполнение и память / Linux, Unix и трассировка
+
+strace [CLI] — Системные вызовы и сигналы процесса Linux с параметрами и результатами.
+https://github.com/strace/strace
+
+ltrace [CLI] — Трасса обращений программы к функциям разделяемых библиотек.
+https://gitlab.com/cespedes/ltrace
+
+perf [CLI] — Профилирование на основе аппаратных счётчиков, выборок стека и событий Linux.
+https://github.com/torvalds/linux/tree/master/tools/perf
+
+ftrace [CLI] — Встроенная в ядро Linux трассировка событий и вызовов функций.
+https://docs.kernel.org/trace/ftrace.html
+
+trace-cmd [CLI] — Запись, фильтрация и разбор данных подсистемы трассировки ядра Linux.
+https://github.com/rostedt/trace-cmd
+
+KernelShark [GUI] — Визуальный анализ записей trace-cmd по потокам, ядрам и времени.
+https://kernelshark.org/
+
+LTTng [CLI, Библиотека] — Трассировка ядра и приложений с сохранением в Common Trace Format.
+https://lttng.org/
+
+Babeltrace 2 [CLI, Библиотека] — Чтение, преобразование и анализ событий трассировки CTF.
+https://babeltrace.org/
+
+Eclipse Trace Compass [GUI] — Совмещённый просмотр трасс ядра, приложений, потоков и устройств.
+https://eclipse.dev/tracecompass/
+
+DTrace [CLI] — Динамическая трассировка приложений и системных событий Unix.
+https://github.com/oracle/dtrace
+
+bpftrace [CLI] — Описание наблюдаемых событий и агрегирование показателей Linux через eBPF.
+https://github.com/bpftrace/bpftrace
+
+BCC [CLI, Библиотека] — Библиотеки и диагностические утилиты eBPF для наблюдения за Linux.
+https://github.com/iovisor/bcc
+
+SystemTap [CLI] — Сценарии системной диагностики и исследования поведения Linux.
+https://sourceware.org/systemtap/
+
+uftrace [CLI] — Запись последовательности вызовов функций, длительности и вложенности.
+https://github.com/namhyung/uftrace
+
+FlameGraph [CLI] — Преобразование выборок стеков вызовов в интерактивную диаграмму.
+https://github.com/brendangregg/FlameGraph
+
+Speedscope [Веб] — Интерактивное исследование профилей выборки стека в браузере.
+https://github.com/jlfwong/speedscope
+
+Hotspot [GUI] — Просмотр профилей Linux perf с деревьями вызовов и аннотацией инструкций.
+https://github.com/KDAB/hotspot
+
+KCachegrind [GUI] — Расходы по функциям и графы вызовов из отчётов Callgrind.
+https://apps.kde.org/kcachegrind/
+
+Valgrind [CLI] — Инструментированное выполнение программ и наблюдение за работой с памятью.
+https://valgrind.org/
+
+Callgrind [CLI] — Измерение числа инструкций и затрат по графу вызовов в Valgrind.
+https://valgrind.org/docs/manual/cl-manual.html
+
+Cachegrind [CLI] — Подсчёт инструкций и моделирование поведения кэша в Valgrind.
+https://valgrind.org/docs/manual/cg-manual.html
+
+Massif [CLI] — Профилирование распределения динамической памяти с течением времени.
+https://valgrind.org/docs/manual/ms-manual.html
+
+heaptrack [GUI, CLI] — Хронология выделений памяти и стеки вызовов для приложений Linux.
+https://github.com/KDE/heaptrack
+
+Intel VTune Profiler [GUI, CLI] — Профилирование CPU, потоков и доступа к памяти по выборкам и счётчикам.
+https://www.intel.com/content/www/us/en/developer/tools/oneapi/vtune-profiler.html
+
+Instruments [GUI] — Временная шкала работы процессов, памяти, потоков и ввода-вывода Apple.
+https://developer.apple.com/tutorials/instruments
+
+
+Исполнение и память / Инструментирование и дампы
+
+Frida [CLI, Библиотека] — Программное наблюдение за выполнением функций в нативных и управляемых приложениях.
+https://frida.re/
+
+DynamoRIO [Библиотека] — Инструментирование машинных инструкций и базовых блоков при исполнении.
+https://github.com/DynamoRIO/dynamorio
+
+Intel Pin [Библиотека] — Инструментирование программ x86 и x64 из клиентских модулей на C++.
+https://www.intel.com/content/www/us/en/developer/articles/tool/pin-a-dynamic-binary-instrumentation-tool.html
+
+QBDI [Библиотека] — Программный анализ последовательностей инструкций, регистров и обращений к памяти.
+https://github.com/QBDI/QBDI
+
+Dyninst [Библиотека] — Изучение функций, графов и поведения нативного кода из C++.
+https://github.com/dyninst/dyninst
+
+libipt [Библиотека] — Декодирование аппаратных записей Intel Processor Trace.
+https://github.com/intel/libipt
+
+OpenCSD [Библиотека] — Декодирование аппаратных трасс Arm CoreSight ETM и других источников.
+https://github.com/Linaro/OpenCSD
+
+Dr. Memory [CLI] — Диагностика обращений к памяти и выделений под DynamoRIO.
+https://github.com/DynamoRIO/drmemory
+
+Volatility 3 [CLI, Библиотека] — Реконструкция процессов, модулей и объектов ядра из сохранённого образа ОЗУ.
+https://github.com/volatilityfoundation/volatility3
+
+crash [CLI] — Разбор дампов vmcore, структур и стеков ядра Linux.
+https://github.com/crash-utility/crash
+
+Drgn [Библиотека] — Программируемый отладчик объектов ядра и приложений Linux на Python.
+https://github.com/osandov/drgn
+
+makedumpfile [CLI] — Выборочное сохранение и преобразование дампов памяти ядра Linux.
+https://github.com/makedumpfile/makedumpfile
+
+Breakpad [CLI, Библиотека] — Сбор и обработка аварийных минидампов с восстановлением стеков.
+https://github.com/google/breakpad
+
+Crashpad [Библиотека] — Библиотека регистрации сбоев приложений и сохранения минидампов.
+https://github.com/chromium/crashpad
+
+rust-minidump [CLI, Библиотека] — Чтение структур minidump и построение стеков на Rust.
+https://github.com/rust-minidump/rust-minidump
+
+DumpChk [CLI] — Проверка структуры и читаемости аварийного дампа Windows.
+https://learn.microsoft.com/en-us/windows-hardware/drivers/debugger/dumpchk
+
+
+Языки и байткод / .NET, CIL и COM
+
+ILSpy [GUI, CLI] — Декомпиляция сборок .NET в C#, просмотр IL, метаданных и ReadyToRun. В комплект входит ilspycmd.
+https://github.com/icsharpcode/ILSpy
+
+dnSpy [GUI] — Исходный проект отладчика и редактора сборок .NET, сохранён в архиве.
+https://github.com/dnSpy/dnSpy
+
+dnSpyEx [GUI] — Продолжение dnSpy с отладкой управляемого кода и просмотром CIL.
+https://github.com/dnSpyEx/dnSpy
+
+dotPeek [GUI] — Декомпиляция .NET и навигация по зависимостям, типам и символам.
+https://www.jetbrains.com/decompiler/
+
+AvaloniaILSpy [GUI] — Кроссплатформенная графическая оболочка движка декомпиляции ILSpy.
+https://github.com/icsharpcode/AvaloniaILSpy
+
+dnlib [Библиотека] — Чтение таблиц метаданных и инструкций CIL в сборках .NET.
+https://github.com/0xd4d/dnlib
+
+AsmResolver [Библиотека] — Структурный анализ нативных PE и управляемых сборок из C#.
+https://github.com/Washi1337/AsmResolver
+
+Mono.Cecil [Библиотека] — Загрузка и обход типов, методов и инструкций управляемых сборок.
+https://github.com/jbevain/cecil
+
+System.Reflection.Metadata [Библиотека] — Чтение метаданных ECMA-335, PE и переносимых PDB средствами .NET.
+https://learn.microsoft.com/en-us/dotnet/api/system.reflection.metadata
+
+Cecilifier [Веб] — Сопоставление конструкций C# с кодом, который создаёт эквивалентные инструкции через Cecil.
+https://github.com/adrianoc/cecilifier
+
+SharpLab [Веб] — Сравнение C#, IL и ассемблерного вывода JIT в браузере.
+https://github.com/ashmind/SharpLab
+
+ILDasm [GUI, CLI] — Дизассемблирование управляемых исполняемых файлов в IL и показ метаданных.
+https://learn.microsoft.com/en-us/dotnet/framework/tools/ildasm-exe-il-disassembler
+
+ILAsm [CLI] — Сборка текста IL для проверки соответствия инструкций байткоду.
+https://learn.microsoft.com/en-us/dotnet/framework/tools/ilasm-exe-il-assembler
+
+PEVerify [CLI] — Проверка корректности метаданных и типобезопасности MSIL в .NET Framework.
+https://learn.microsoft.com/en-us/dotnet/framework/tools/peverify-exe-peverify-tool
+
+SOS [Плагин] — Анализ объектов, стеков и исключений CLR в WinDbg и LLDB.
+https://learn.microsoft.com/en-us/dotnet/core/diagnostics/sos-debugging-extension
+
+ClrMD [Библиотека] — Чтение кучи, стеков и объектов CLR из дампа программным способом.
+https://github.com/microsoft/clrmd
+
+dotnet-dump [CLI] — Сбор и исследование дампов приложений .NET с командами SOS.
+https://learn.microsoft.com/en-us/dotnet/core/diagnostics/dotnet-dump
+
+dotnet-trace [CLI] — Запись событий выполнения, стеков и работы среды .NET через EventPipe.
+https://learn.microsoft.com/en-us/dotnet/core/diagnostics/dotnet-trace
+
+dotnet-counters [CLI] — Наблюдение за счётчиками работающего процесса .NET.
+https://learn.microsoft.com/en-us/dotnet/core/diagnostics/dotnet-counters
+
+dotnet-gcdump [CLI] — Компактный снимок графа объектов управляемой кучи.
+https://learn.microsoft.com/en-us/dotnet/core/diagnostics/dotnet-gcdump
+
+dotnet-stack [CLI] — Снимок управляемых стеков всех потоков процесса .NET.
+https://learn.microsoft.com/en-us/dotnet/core/diagnostics/dotnet-stack
+
+JetBrains dotTrace [GUI] — Измерение времени выполнения методов и асинхронных операций .NET.
+https://www.jetbrains.com/profiler/
+
+JetBrains dotMemory [GUI] — Снимки кучи .NET и анализ цепочек удержания объектов.
+https://www.jetbrains.com/dotmemory/
+
+OLE/COM Object Viewer [GUI] — Исследование зарегистрированных классов, интерфейсов и библиотек типов COM.
+https://learn.microsoft.com/en-us/windows/win32/com/ole-com-object-viewer
+
+OleViewDotNet [GUI] — Просмотр зарегистрированных компонентов COM, описаний интерфейсов и WinRT.
+https://github.com/tyranid/oleviewdotnet
+
+
+Языки и байткод / Java, Kotlin и JVM
+
+javap [CLI] — Дизассемблирование файлов .class с таблицей констант и описаниями методов.
+https://docs.oracle.com/en/java/javase/21/docs/specs/man/javap.html
+
+jcmd [CLI] — Диагностические команды работающей JVM для просмотра флагов, классов и памяти.
+https://docs.oracle.com/en/java/javase/21/docs/specs/man/jcmd.html
+
+jdb [CLI] — Отладчик Java из комплекта JDK с поддержкой JPDA.
+https://docs.oracle.com/en/java/javase/21/docs/specs/man/jdb.html
+
+jstack [CLI] — Вывод стеков потоков процесса JVM.
+https://docs.oracle.com/en/java/javase/21/docs/specs/man/jstack.html
+
+jmap [CLI] — Сводка объектов и снимок кучи JVM.
+https://docs.oracle.com/en/java/javase/21/docs/specs/man/jmap.html
+
+jhsdb [GUI, CLI] — Исследование внутренних структур HotSpot и аварийных дампов JVM.
+https://docs.oracle.com/en/java/javase/21/docs/specs/man/jhsdb.html
+
+jdeps [CLI] — Анализ зависимостей классов, модулей и JAR-файлов.
+https://docs.oracle.com/en/java/javase/21/docs/specs/man/jdeps.html
+
+jar [CLI] — Просмотр и извлечение классов, ресурсов и манифеста JAR.
+https://docs.oracle.com/en/java/javase/21/docs/specs/man/jar.html
+
+jfr [CLI] — Просмотр и фильтрация записей Java Flight Recorder.
+https://docs.oracle.com/en/java/javase/21/docs/specs/man/jfr.html
+
+JDK Mission Control [GUI] — Разбор профилей JFR с потоками, событиями и сборкой мусора.
+https://github.com/openjdk/jmc
+
+JConsole [GUI] — Просмотр MBeans, потоков, памяти и параметров JVM через JMX.
+https://docs.oracle.com/en/java/javase/21/docs/specs/man/jconsole.html
+
+VisualVM [GUI] — Профилирование, навигация по снимкам памяти и мониторинг Java.
+https://visualvm.github.io/
+
+Eclipse MAT [GUI] — Исследование удерживаемой памяти, доминаторов и объектов в дампе Java.
+https://eclipse.dev/mat/
+
+async-profiler [CLI] — Выборка стеков Java и нативного кода, профили выделений и блокировок.
+https://github.com/async-profiler/async-profiler
+
+JITWatch [GUI] — Сопоставление исходного кода, байткода и ассемблера по журналам JIT HotSpot.
+https://github.com/chriswhocodes/jitwatch
+
+CFR [CLI] — Восстановление исходных конструкций Java по файлам class и JAR.
+https://www.benf.org/other/cfr/
+
+JD-GUI [GUI] — Декомпиляция Java с деревом классов и навигацией по исходному тексту.
+https://github.com/java-decompiler/jd-gui
+
+JD-Core [Библиотека] — Библиотека декомпиляции байткода Java, лежащая в основе JD-GUI.
+https://github.com/java-decompiler/jd-core
+
+FernFlower [CLI] — Декомпилятор Java из проекта IntelliJ IDEA.
+https://github.com/JetBrains/intellij-community/tree/master/plugins/java-decompiler/engine
+
+Vineflower [CLI] — Декомпилятор на базе FernFlower для восстановления конструкций JVM.
+https://github.com/Vineflower/vineflower
+
+Procyon [CLI, Библиотека] — Декомпиляция Java и программный разбор типов и метаданных.
+https://github.com/mstrobel/procyon
+
+Krakatau [CLI] — Ассемблирование и дизассемблирование JVM с точной разметкой class-файлов.
+https://github.com/Storyyeller/Krakatau
+
+Recaf [GUI] — Интерактивная навигация по байткоду и декомпиляция классов JVM.
+https://github.com/Col-E/Recaf
+
+Bytecode Viewer [GUI] — Просмотр одного класса через разные декомпиляторы и разбор ресурсов JAR.
+https://github.com/Konloch/bytecode-viewer
+
+jclasslib [GUI] — Просмотр пула констант, таблиц, атрибутов и инструкций class-файла.
+https://github.com/ingokegel/jclasslib
+
+ASM [Библиотека] — Чтение и обход байткода Java через события или дерево инструкций.
+https://asm.ow2.io/
+
+Apache BCEL [Библиотека] — Представление классов, полей, методов и инструкций JVM в Java.
+https://commons.apache.org/proper/commons-bcel/
+
+Javassist [Библиотека] — Анализ и преобразование описаний классов Java в памяти.
+https://github.com/jboss-javassist/javassist
+
+JOL [CLI, Библиотека] — Исследование расположения полей, заголовков и выравнивания объектов в JVM.
+https://github.com/openjdk/jol
+
+Soot [Библиотека] — Анализ графов вызовов и потока данных через промежуточный язык Jimple.
+https://github.com/soot-oss/soot
+
+WALA [Библиотека] — Статический анализ байткода Java с построением представления SSA.
+https://github.com/wala/WALA
+
+
+Языки и байткод / Android, APK и DEX
+
+JADX [GUI, CLI] — Перевод DEX в читаемый Java-код и просмотр ресурсов пакета Android.
+https://github.com/skylot/jadx
+
+Apktool [CLI] — Декодирование AndroidManifest.xml, ресурсов и байткода приложения в smali.
+https://github.com/iBotPeaches/Apktool
+
+APK Analyzer [GUI] — Просмотр и сравнение состава APK и App Bundle в Android Studio.
+https://developer.android.com/studio/debug/apk-analyzer
+
+apkanalyzer [CLI] — Запросы к манифесту, DEX, ресурсам и размерам компонентов APK.
+https://developer.android.com/tools/apkanalyzer
+
+aapt2 [CLI] — Вывод таблиц ресурсов, бинарной XML-разметки и сведений о пакете.
+https://developer.android.com/tools/aapt2
+
+bundletool [CLI] — Анализ состава AAB и выделение наборов APK под конфигурации устройств.
+https://github.com/google/bundletool
+
+baksmali [CLI] — Дизассемблирование инструкций Dalvik в текстовый формат smali.
+https://github.com/google/smali/tree/main/baksmali
+
+smali [CLI] — Ассемблер Dalvik для проверки соответствия текста и байткода DEX.
+https://github.com/google/smali
+
+dexlib2 [Библиотека] — Чтение классов, методов и инструкций формата DEX в Java.
+https://github.com/google/smali/tree/main/dexlib2
+
+dex2jar [CLI] — Перевод DEX в файлы классов JVM для последующего анализа.
+https://github.com/pxb1988/dex2jar
+
+Enjarify [CLI] — Преобразование байткода Dalvik в представление JVM на Python.
+https://github.com/google/enjarify
+
+dexdump [CLI] — Текстовый дамп заголовков, классов и инструкций DEX из Android Runtime.
+https://android.googlesource.com/platform/art/+/refs/heads/main/dexdump/
+
+oatdump [CLI] — Вывод сведений о скомпилированных модулях OAT и образах ART.
+https://android.googlesource.com/platform/art/+/refs/heads/main/oatdump/
+
+Androguard [CLI, Библиотека] — Анализ APK, DEX и бинарного XML из Python, построение связей между методами.
+https://github.com/androguard/androguard
+
+APKLab [Плагин] — Объединение представлений ресурсов, smali и Java в редакторе VS Code.
+https://github.com/APKLab/APKLab
+
+ADB [CLI] — Связь с устройством и эмулятором для чтения диагностических данных Android.
+https://developer.android.com/tools/adb
+
+Logcat [GUI, CLI] — События приложений и системных компонентов Android с фильтрами.
+https://developer.android.com/tools/logcat
+
+Perfetto [Веб, CLI] — Исследование системных трасс Android и Linux по временной шкале и через SQL.
+https://perfetto.dev/
+
+Simpleperf [CLI] — Профилирование нативного и управляемого кода Android по выборкам CPU.
+https://android.googlesource.com/platform/system/extras/+/master/simpleperf/doc/README.md
+
+Android Studio Network Inspector [GUI] — Просмотр запросов приложения, заголовков и временной шкалы в Android Studio.
+https://developer.android.com/studio/debug/network-profiler
+
+Layout Inspector [GUI] — Анализ иерархии View и Compose, расположения и атрибутов интерфейса Android.
+https://developer.android.com/studio/debug/layout-inspector
+
+
+Языки и байткод / Python, Lua, Ruby и другие ВМ
+
+Python dis [CLI, Библиотека] — Стандартный дизассемблер функций и объектов кода установленного CPython.
+https://docs.python.org/3/library/dis.html
+
+xdis [CLI, Библиотека] — Чтение и дизассемблирование байткода нескольких версий Python.
+https://github.com/rocky/python-xdis
+
+uncompyle6 [CLI] — Восстановление исходного текста из байткода поддерживаемых версий Python.
+https://github.com/rocky/python-uncompyle6
+
+decompyle3 [CLI] — Декомпилятор байткода с акцентом на Python 3.7 и 3.8.
+https://github.com/rocky/python-decompile3
+
+pycdc / pycdas [CLI] — Декомпилятор и дизассемблер файлов .pyc на C++.
+https://github.com/zrax/pycdc
+
+pyi-archive_viewer [CLI] — Просмотр структуры архивов PYZ и PKG и пакетов PyInstaller.
+https://pyinstaller.org/en/stable/advanced-topics.html
+
+py-spy [CLI] — Выборка стеков работающего Python-процесса и построение профиля.
+https://github.com/benfred/py-spy
+
+Scalene [CLI] — Профилирование Python с разделением времени интерпретатора и нативного кода.
+https://github.com/plasma-umass/scalene
+
+Python pickletools [CLI, Библиотека] — Дизассемблирование инструкций сериализованных объектов pickle.
+https://docs.python.org/3/library/pickletools.html
+
+luac [CLI] — Листинг инструкций виртуальной машины Lua из исходного или скомпилированного файла.
+https://www.lua.org/manual/5.4/luac.html
+
+LuaDec [CLI] — Декомпиляция и дизассемблирование байткода нескольких версий Lua.
+https://github.com/viruscamp/luadec
+
+unluac [CLI] — Восстановление Lua-кода из скомпилированных модулей Lua.
+https://sourceforge.net/projects/unluac/
+
+LuaJIT Decompiler [CLI] — Декомпиляция байткода LuaJIT 2.x средствами Python.
+https://github.com/Dr-MTN/luajit-decompiler
+
+RubyVM::InstructionSequence [Библиотека] — Получение листинга и представления инструкций виртуальной машины CRuby.
+https://docs.ruby-lang.org/en/master/RubyVM/InstructionSequence.html
+
+VLD [Плагин] — Вывод опкодов PHP из Zend Engine при компиляции скрипта.
+https://github.com/derickr/vld
+
+beam_disasm [Библиотека] — Преобразование BEAM Erlang в представление инструкций и функций.
+https://github.com/erlang/otp/blob/master/lib/compiler/src/beam_disasm.erl
+
+beam_lib [Библиотека] — Чтение именованных разделов, атрибутов и отладочных данных файлов BEAM.
+https://www.erlang.org/doc/apps/stdlib/beam_lib.html
+
+JPEXS Free Flash Decompiler [GUI] — Разбор SWF, декомпиляция ActionScript и просмотр встроенных ресурсов.
+https://github.com/jindrapetrik/jpexs-decompiler
+
+RABCDAsm [CLI] — Ассемблирование и дизассемблирование байткода ABC для ActionScript 3.
+https://github.com/CyberShadow/RABCDAsm
+
+
+Языки и байткод / JavaScript и WebAssembly
+
+Chrome DevTools [GUI] — Отладка скриптов, карт исходного кода, WebAssembly и сетевых запросов.
+https://developer.chrome.com/docs/devtools/
+
+Firefox Debugger [GUI] — Точки останова и анализ исходников JavaScript в инструментах Firefox.
+https://firefox-source-docs.mozilla.org/devtools-user/debugger/
+
+Safari Web Inspector [GUI] — Изучение скриптов, сетевых событий и ресурсов в WebKit.
+https://webkit.org/web-inspector/
+
+V8 d8 [CLI] — Оболочка движка V8 для исследования выполнения JavaScript вне браузера.
+https://v8.dev/docs/d8
+
+Hermes [CLI, Библиотека] — Компилятор и интерпретатор React Native с инструментами просмотра байткода HBC.
+https://github.com/facebook/hermes
+
+Acorn [Библиотека] — Разбор ECMAScript в абстрактное синтаксическое дерево.
+https://github.com/acornjs/acorn
+
+Esprima [Библиотека] — Получение токенов и синтаксического дерева JavaScript.
+https://github.com/jquery/esprima
+
+Babel Parser [Библиотека] — Разбор JavaScript, TypeScript и JSX в AST для последующего анализа.
+https://babeljs.io/docs/babel-parser
+
+source-map [Библиотека] — Чтение карт исходного кода и сопоставление позиций до и после сборки.
+https://github.com/mozilla/source-map
+
+source-map-explorer [CLI] — Анализ состава и доли каждого модуля в пакете JavaScript с картой исходников.
+https://github.com/danvk/source-map-explorer
+
+js-beautify [CLI, Библиотека] — Восстановление отступов и переносов строк в минифицированном коде.
+https://github.com/beautifier/js-beautify
+
+WABT [CLI] — Просмотр секций и инструкций WASM, перевод в WAT и декомпиляция в псевдокод.
+https://github.com/WebAssembly/wabt
+
+Binaryen [CLI, Библиотека] — Преобразование модулей WebAssembly через собственное промежуточное представление.
+https://github.com/WebAssembly/binaryen
+
+wasm-tools [CLI, Библиотека] — Чтение, валидация и преобразование модулей и компонентов WebAssembly.
+https://github.com/bytecodealliance/wasm-tools
+
+Twiggy [CLI] — Построение графа зависимостей и анализ вклада функций в размер WASM.
+https://github.com/AlexEne/twiggy
+
+WebAssembly Explorer [Веб] — Интерактивное сравнение C/C++, WASM и машинного представления.
+https://github.com/mbebenita/WasmExplorer
+
+Wasmtime [CLI, Библиотека] — Запуск WASM с поддержкой отладки и профилирования модулей.
+https://github.com/bytecodealliance/wasmtime
+
+
+Языки и байткод / Go, Rust и нативные языки
+
+GoReSym [CLI] — Извлечение сведений о функциях и типах Go из метаданных среды выполнения.
+https://github.com/mandiant/GoReSym
+
+GoRE [Библиотека] — Библиотека для разбора пакетов, функций и типа сборки бинарных файлов Go.
+https://github.com/goretk/gore
+
+Redress [CLI] — Исследование структуры пакетов, адресов методов и версии компилятора Go.
+https://github.com/goretk/redress
+
+go tool objdump [CLI] — Дизассемблирование функций исполняемых файлов Go с привязкой к исходникам.
+https://pkg.go.dev/cmd/objdump
+
+go tool nm [CLI] — Список символов объектных файлов, архивов и программ Go.
+https://pkg.go.dev/cmd/nm
+
+go tool addr2line [CLI] — Сопоставление адресов с функциями и номерами строк исходников Go.
+https://pkg.go.dev/cmd/addr2line
+
+debug/buildinfo [Библиотека] — Чтение версий Go, модулей и параметров сборки из программы.
+https://pkg.go.dev/debug/buildinfo
+
+pprof [CLI, Веб] — Исследование профилей CPU и памяти с графами, листингами и ассемблером.
+https://github.com/google/pprof
+
+cargo-show-asm [CLI] — Просмотр Rust-функции в представлениях MIR, LLVM IR и ассемблера.
+https://github.com/pacak/cargo-show-asm
+
+cargo-bloat [CLI] — Оценка размеров функций и вклада отдельных крейтов в файл Rust.
+https://github.com/RazrFalcon/cargo-bloat
+
+cargo-binutils [CLI] — Доступ к утилитам LLVM из Cargo для анализа скомпилированных артефактов.
+https://github.com/rust-embedded/cargo-binutils
+
+rustc-demangle [Библиотека] — Преобразование символов Rust в читаемые имена программным способом.
+https://github.com/rust-lang/rustc-demangle
+
+
+Языки и байткод / Apple, Swift и Objective-C
+
+MachOKit [Библиотека] — Просмотр команд загрузки, символов, секций и данных кэша dyld на Swift.
+https://github.com/p-x9/MachOKit
+
+MachOObjCSection [Библиотека] — Чтение метаданных классов, протоколов и категорий Objective-C из Mach-O на Swift.
+https://github.com/p-x9/MachOObjCSection
+
+SwiftSyntax [Библиотека] — Построение и анализ точного синтаксического дерева Swift для сопоставления с декомпиляцией.
+https://github.com/swiftlang/swift-syntax
+
+swift-reflection-dump [CLI] — Просмотр метаданных отражения Swift из скомпилированных файлов.
+https://github.com/swiftlang/swift/tree/main/tools/swift-reflection-dump
+
+dyld-shared-cache-extractor [CLI] — Разделение общего кэша динамических библиотек Apple на отдельные образы.
+https://github.com/keith/dyld-shared-cache-extractor
+
+Chisel [Плагин] — Команды LLDB для просмотра объектов и иерархий интерфейса приложений Apple.
+https://github.com/facebook/chisel
+
+FLEX [Библиотека] — Встроенный инспектор объектов, классов и визуальной иерархии iOS-приложения.
+https://github.com/FLEXTool/FLEX
+
+Lookin [GUI] — Исследование иерархии представлений iOS и свойств отдельных элементов.
+https://github.com/QMUI/LookinServer
+
+libimobiledevice [CLI, Библиотека] — Диагностика и чтение журналов подключённых устройств iOS с разных ОС.
+https://github.com/libimobiledevice/libimobiledevice
+
+libplist [CLI, Библиотека] — Чтение и преобразование текстового и двоичного форматов Apple Property List.
+https://github.com/libimobiledevice/libplist
+
+libdmg-hfsplus [CLI, Библиотека] — Разбор контейнеров DMG и структур файловой системы HFS+.
+https://github.com/planetbeing/libdmg-hfsplus
+
+
+Языки и байткод / Delphi, Visual Basic и старые платформы
+
+Interactive Delphi Reconstructor [GUI] — Восстановление структуры модулей и классов из исполняемых файлов Delphi.
+https://github.com/crypto2011/IDR
+
+VB Decompiler [GUI] — Исследование форм и логики программ Visual Basic 5 и 6, включая P-Code.
+https://www.vb-decompiler.org/
+
+VBA Disassembler [CLI] — Дизассемблирование сохранённого P-кода VBA в документах Office.
+https://github.com/bontchev/pcodedmp
+
+oletools [CLI, Библиотека] — Разбор структур OLE, вложенных объектов и потоков макросов VBA документов Office.
+https://github.com/decalage2/oletools
+
+olefile [Библиотека] — Программное чтение каталогов и потоков составных документов OLE2 на Python.
+https://github.com/decalage2/olefile
+
+Open Watcom wdis [CLI] — Дизассемблирование объектных файлов Watcom и других форматов эпохи DOS и Windows.
+https://github.com/open-watcom/open-watcom-v2/tree/master/bld/ndisasm
+
+
+Трассы и данные / Сетевые протоколы и файлы захвата
+
+Wireshark [GUI] — Разбор сетевых пакетов по слоям, сборка потоков и временные диаграммы.
+https://www.wireshark.org/docs/man-pages/wireshark.html
+
+TShark [CLI] — Разбор pcap и выгрузка выбранных полей протоколов в текст, JSON или таблицу.
+https://www.wireshark.org/docs/man-pages/tshark.html
+
+dumpcap [CLI] — Запись пакетов с интерфейсов в файлы захвата.
+https://www.wireshark.org/docs/man-pages/dumpcap.html
+
+capinfos [CLI] — Сводка по времени, объёму, числу пакетов и интерфейсам в файле.
+https://www.wireshark.org/docs/man-pages/capinfos.html
+
+captype [CLI] — Определение типа файла захвата по его содержимому.
+https://www.wireshark.org/docs/man-pages/captype.html
+
+editcap [CLI] — Выделение диапазонов пакетов и преобразование форматов захвата.
+https://www.wireshark.org/docs/man-pages/editcap.html
+
+mergecap [CLI] — Объединение нескольких захватов в хронологическом порядке.
+https://www.wireshark.org/docs/man-pages/mergecap.html
+
+reordercap [CLI] — Сортировка пакетов по временным меткам с сохранением в новый файл.
+https://www.wireshark.org/docs/man-pages/reordercap.html
+
+text2pcap [CLI] — Восстановление файла захвата по текстовым дампам кадров.
+https://www.wireshark.org/docs/man-pages/text2pcap.html
+
+Rawshark [CLI] — Чтение потока пакетов и выдача выбранных полей средствами библиотеки Wireshark.
+https://www.wireshark.org/docs/man-pages/rawshark.html
+
+tcpdump [CLI] — Фильтрация пакетов и текстовый анализ протоколов из файла или с интерфейса.
+https://github.com/the-tcpdump-group/tcpdump
+
+termshark [CLI] — Интерактивная терминальная оболочка TShark с деталями пакетов.
+https://github.com/gcla/termshark
+
+ngrep [CLI] — Поиск регулярных выражений в содержимом пакетов.
+https://github.com/jpr5/ngrep
+
+Zeek [CLI] — Преобразование сетевого захвата в журналы сеансов и событий протоколов.
+https://github.com/zeek/zeek
+
+Arkime [Веб] — Индексирование сохранённых пакетов и поиск по сетевым сеансам.
+https://github.com/arkime/arkime
+
+Stratoshark [GUI] — Изучение записей системных вызовов и процессов через интерфейс семейства Wireshark.
+https://www.wireshark.org/docs/man-pages/stratoshark.html
+
+libpcap [Библиотека] — Программный доступ к пакетам, фильтрам и чтению файлов захвата.
+https://github.com/the-tcpdump-group/libpcap
+
+Npcap [Библиотека] — Драйвер и библиотека захвата сетевых пакетов для Windows.
+https://npcap.com/
+
+PyShark [Библиотека] — Доступ из Python к результатам декодирования пакетов TShark.
+https://github.com/KimiNewt/pyshark
+
+dpkt [Библиотека] — Разбор заголовков сетевых протоколов и записей pcap средствами Python.
+https://github.com/kbandla/dpkt
+
+PcapPlusPlus [Библиотека] — Декодирование пакетов и сборка TCP-потоков в C++.
+https://github.com/seladb/PcapPlusPlus
+
+libtins [Библиотека] — Представление уровней сетевых протоколов и восстановление потоков в C++.
+https://github.com/mfontanini/libtins
+
+gopacket [Библиотека] — Декодирование заголовков и чтение сетевых захватов на Go.
+https://github.com/gopacket/gopacket
+
+etherparse [Библиотека] — Разбор Ethernet, IP, UDP и TCP без копирования данных в Rust.
+https://github.com/JulianSchmid/etherparse
+
+Netzob [GUI, Библиотека] — Сопоставление уже записанных сообщений и построение модели полей неизвестного протокола.
+https://github.com/netzob/netzob
+
+Proxyman [GUI] — Просмотр HTTP-сообщений и временных характеристик приложений.
+https://proxyman.io/
+
+Charles [GUI] — Сопоставление запросов, ответов и длительности операций HTTP.
+https://www.charlesproxy.com/
+
+Fiddler Classic [GUI] — Исследование HTTP-сеансов, заголовков и содержимого ответов в Windows.
+https://www.telerik.com/fiddler/fiddler-classic
+
+HTTP Toolkit [GUI] — Визуальное исследование обмена приложений и браузеров по HTTP.
+https://httptoolkit.com/
+
+
+Трассы и данные / Базы и сериализация
+
+DB Browser for SQLite [GUI] — Навигация по таблицам, индексам и схемам локальных баз SQLite.
+https://sqlitebrowser.org/
+
+Letos (SQLiteStudio) [GUI] — Просмотр данных, связей и структур SQLite через графический интерфейс.
+https://github.com/pawelsalawa/letos
+
+SQLite CLI [CLI] — Запросы к схеме, дамп базы и изучение плана выполнения SQLite.
+https://sqlite.org/cli.html
+
+sqlite3_analyzer [CLI] — Исследование страниц и размера таблиц, индексов и свободного места SQLite.
+https://sqlite.org/sqlanalyze.html
+
+sqlite-dissect [CLI, Библиотека] — Разбор страниц базы SQLite, журнала отката и журнала WAL.
+https://github.com/dod-cyber-crime-center/sqlite-dissect
+
+sst_dump [CLI] — Исследование свойств таблиц SST и записей файлов RocksDB.
+https://github.com/facebook/rocksdb/blob/main/tools/sst_dump.cc
+
+h5dump [CLI] — Структура групп, атрибутов и массивов в HDF5.
+https://github.com/HDFGroup/hdf5/tree/develop/tools/src/h5dump
+
+HDFView [GUI] — Просмотр массивов данных, типов и атрибутов файлов HDF4 и HDF5.
+https://github.com/HDFGroup/hdfview
+
+ncdump [CLI] — Текстовое представление размерностей, переменных и атрибутов NetCDF.
+https://github.com/Unidata/netcdf-c/tree/main/ncdump
+
+Parquet CLI [CLI] — Чтение схем, метаданных и кодировок в столбцах Apache Parquet.
+https://github.com/apache/parquet-java/tree/master/parquet-cli
+
+Avro Tools [CLI] — Извлечение схемы и преобразование записей контейнера Apache Avro в JSON.
+https://github.com/apache/avro/tree/main/lang/java/tools
+
+CBOR diagnostic tools [CLI] — Перевод двоичных записей CBOR в диагностическую нотацию и обратно.
+https://github.com/cabo/cbor-diag
+
+MessagePack for Python [Библиотека] — Чтение сериализованных записей и потоков MessagePack без обязательной схемы.
+https://github.com/msgpack/msgpack-python
+
+asn1tools [Библиотека] — Компиляция описания ASN.1 и структурный разбор BER, DER, PER и других кодировок.
+https://github.com/eerimoq/asn1tools
+
+pyasn1 [Библиотека] — Моделирование и декодирование ASN.1 в Python.
+https://github.com/pyasn1/pyasn1
+
+plistlib [Библиотека] — Чтение XML и двоичных списков свойств Apple в Python.
+https://docs.python.org/3/library/plistlib.html
+
+
+Трассы и данные / Дисковые образы и артефакты ОС
+
+Autopsy [GUI] — Изучение содержимого образов дисков и файловых артефактов через интерфейс Sleuth Kit.
+https://github.com/sleuthkit/autopsy
+
+The Sleuth Kit [CLI, Библиотека] — Структура разделов, файловых записей и содержимого образа диска.
+https://github.com/sleuthkit/sleuthkit
+
+X-Ways Forensics [GUI] — Разбор структур томов, образов и метаданных файлов.
+https://www.x-ways.net/forensics/
+
+libfsntfs [Библиотека] — Чтение структур NTFS, файловых записей и атрибутов из образа.
+https://github.com/libyal/libfsntfs
+
+libvshadow [Библиотека] — Разбор структуры теневых копий томов Windows.
+https://github.com/libyal/libvshadow
+
+libewf [Библиотека] — Чтение и запись образов в формате Expert Witness.
+https://github.com/libyal/libewf
+
+libqcow [Библиотека] — Разбор файлов виртуальных дисков QCOW и QCOW2.
+https://github.com/libyal/libqcow
+
+libvhdi [Библиотека] — Чтение образов дисков форматов VHD и VHDX.
+https://github.com/libyal/libvhdi
+
+libvmdk [Библиотека] — Работа с файловыми структурами виртуальных дисков VMware.
+https://github.com/libyal/libvmdk
+
+libregf [Библиотека] — Изучение структуры файлов кустов реестра Windows и их значений.
+https://github.com/libyal/libregf
+
+libevtx [Библиотека] — Программное чтение двоичных журналов событий Windows EVTX.
+https://github.com/libyal/libevtx
+
+liblnk [Библиотека] — Исследование внутреннего содержимого файлов ярлыков Windows.
+https://github.com/libyal/liblnk
+
+libfsapfs [Библиотека] — Изучение контейнеров и томов файловой системы Apple APFS.
+https://github.com/libyal/libfsapfs
+
+libext2fs [Библиотека] — Чтение суперблоков и структур файловых систем ext2, ext3 и ext4.
+https://github.com/tytso/e2fsprogs/tree/master/lib/ext2fs
+
+debugfs [CLI] — Интерактивная навигация по инодам и блокам образов ext2, ext3 и ext4.
+https://github.com/tytso/e2fsprogs/tree/master/debugfs
+
+Plaso [CLI] — Построение хронологии событий по файлам и системным журналам.
+https://github.com/log2timeline/plaso
+
+PhotoRec [CLI] — Извлечение файлов по их структуре и сигнатурам из образов носителей.
+https://www.cgsecurity.org/wiki/PhotoRec
+
+TestDisk [CLI] — Исследование таблиц разделов и структуры томов.
+https://www.cgsecurity.org/wiki/TestDisk
+
+libguestfs [CLI, Библиотека] — Доступ к файловым системам внутри образов виртуальных машин.
+https://libguestfs.org/
+
+qemu-img [CLI] — Информация о виртуальном диске, цепочке снимков и разметке размещённых блоков.
+https://www.qemu.org/docs/master/tools/qemu-img.html
+
+7-Zip [GUI, CLI] — Просмотр и извлечение вложенных файлов из архивов, установщиков и образов.
+https://www.7-zip.org/
+
+libarchive [CLI, Библиотека] — Потоковый разбор архивов и образов с помощью API и bsdtar.
+https://github.com/libarchive/libarchive
+
+cabextract [CLI] — Извлечение файлов из архивов Microsoft Cabinet.
+https://www.cabextract.org.uk/
+
+innoextract [CLI] — Просмотр и извлечение содержимого установщиков Inno Setup.
+https://github.com/dscharrer/innoextract
+
+lessmsi [GUI, CLI] — Анализ структуры таблиц и содержимого установочных пакетов MSI.
+https://github.com/activescott/lessmsi
+
+Orca [GUI] — Просмотр и редактирование таблиц баз Windows Installer.
+https://learn.microsoft.com/en-us/windows/win32/msi/orca-exe
+
+
+Трассы и данные / Распознавание программ и строк
+
+YARA [CLI, Библиотека] — Поиск двоичных и текстовых признаков по правилам при классификации файлов.
+https://github.com/VirusTotal/yara
+
+YARA-X [CLI, Библиотека] — Реализация компилятора правил и механизма классификации файлов на Rust.
+https://github.com/VirusTotal/yara-x
+
+capa [CLI] — Сводка о возможностях программы по наблюдаемым признакам кода и поведения.
+https://github.com/mandiant/capa
+
+FLOSS [CLI] — Восстановление строк, которые программа формирует во время выполнения.
+https://github.com/mandiant/flare-floss
+
+Manalyze [CLI] — Анализ структуры, импортов, ресурсов и метаданных PE.
+https://github.com/JusticeRage/Manalyze
+
+peframe [CLI] — Отчёт о заголовках, строках и других статических признаках файла.
+https://github.com/guelfoweb/peframe
+
+unblob [CLI] — Определение границ вложенных форматов и рекурсивное извлечение данных.
+https://github.com/onekey-sec/unblob
+
+StringSifter [CLI] — Ранжирование извлечённых из программы строк по значимости для аналитика.
+https://github.com/mandiant/stringsifter
+
+
+Эмуляция и прошивки / Эмуляторы и симуляторы
+
+QEMU [GUI, CLI] — Эмуляция компьютера или процесса другой архитектуры, отладка через GDB.
+https://www.qemu.org/
+
+Unicorn [Библиотека] — Эмуляция отдельных участков машинного кода с доступом к регистрам и памяти.
+https://github.com/unicorn-engine/unicorn
+
+Bochs [GUI, CLI] — Детальная эмуляция x86 с интерактивным отладчиком процессора.
+https://github.com/bochs-emu/Bochs
+
+Renode [GUI, CLI] — Симуляция процессоров, плат, периферии и сетей встроенных систем.
+https://github.com/renode/renode
+
+Simics [GUI, CLI] — Моделирование аппаратных платформ и наблюдение за загрузкой прошивок.
+https://www.intel.com/content/www/us/en/developer/articles/tool/simics-simulator.html
+
+gem5 [CLI] — Архитектурное моделирование CPU, памяти и системной шины.
+https://github.com/gem5/gem5
+
+Spike [CLI] — Эталонный симулятор набора инструкций RISC-V с интерактивным режимом.
+https://github.com/riscv-software-src/riscv-isa-sim
+
+Ripes [GUI] — Визуальное моделирование конвейера процессора RISC-V и работы кэша.
+https://github.com/mortbopet/Ripes
+
+RARS [GUI] — Сборка и пошаговое выполнение учебных программ RISC-V.
+https://github.com/TheThirdOne/rars
+
+Venus [Веб] — Интерактивное выполнение инструкций RISC-V и просмотр регистров в браузере.
+https://github.com/kvakil/venus
+
+SPIM [GUI, CLI] — Симулятор MIPS32 с пошаговым выполнением и графической версией QtSpim.
+https://spimsimulator.sourceforge.net/
+
+MARS [GUI] — Интерактивная среда для изучения MIPS, стека, памяти и регистров.
+https://github.com/dpetersanderson/MARS
+
+simavr [CLI, Библиотека] — Моделирование микроконтроллеров AVR, их таймеров и периферии.
+https://github.com/buserror/simavr
+
+AVR8js [Библиотека] — Эмуляция AVR и периферийных устройств на JavaScript.
+https://github.com/wokwi/avr8js
+
+Wokwi [Веб] — Моделирование микроконтроллеров и подключённых к ним устройств в браузере.
+https://wokwi.com/
+
+MAME Debugger [GUI] — Исследование кода процессоров, карт памяти и устройств эмулируемых машин.
+https://docs.mamedev.org/debugger/
+
+DOSBox-X [GUI] — Воспроизведение среды DOS и ранних Windows для изучения программ x86.
+https://github.com/joncampbell123/dosbox-x
+
+86Box [GUI] — Эмуляция исторических ПК на уровне процессора и подключённых устройств.
+https://github.com/86Box/86Box
+
+Open SIMH [CLI] — Симуляция вычислительных систем прошлых поколений, включая PDP и VAX.
+https://github.com/open-simh/simh
+
+Sail [CLI, Библиотека] — Формальное описание семантики набора инструкций и генерация эмуляторов архитектуры.
+https://github.com/rems-project/sail
+
+
+Эмуляция и прошивки / Образы прошивок и файловые системы
+
+Binwalk [CLI] — Поиск сигнатур вложенных форматов, анализ энтропии и выделение компонентов прошивки.
+https://github.com/ReFirmLabs/binwalk
+
+UEFITool [GUI] — Просмотр дерева томов, файлов, GUID и секций UEFI и BIOS.
+https://github.com/LongSoft/UEFITool
+
+UEFIExtract [CLI] — Пакетное извлечение структуры и содержимого образов UEFI.
+https://github.com/LongSoft/UEFITool/tree/main/UEFIExtract
+
+UEFIFind [CLI] — Поиск байтовых шаблонов в заголовках и данных узлов UEFI.
+https://github.com/LongSoft/UEFITool/tree/main/UEFIFind
+
+uefi-firmware-parser [CLI, Библиотека] — Исследование томов и файлов UEFI из Python.
+https://github.com/theopolis/uefi-firmware-parser
+
+ME Analyzer [CLI] — Определение варианта, версии и структуры служебных прошивок Intel.
+https://github.com/platomav/MEAnalyzer
+
+ifdtool [CLI] — Чтение дескриптора Intel Flash и выделение регионов флеш-образа.
+https://github.com/coreboot/coreboot/tree/main/util/ifdtool
+
+cbfstool [CLI] — Просмотр и извлечение элементов файловой системы coreboot CBFS.
+https://github.com/coreboot/coreboot/tree/main/util/cbfstool
+
+flashrom [CLI] — Чтение и сверка содержимого микросхем флеш-памяти через программаторы.
+https://www.flashrom.org/
+
+unsquashfs [CLI] — Вывод структуры и извлечение файлов из образов SquashFS.
+https://github.com/plougher/squashfs-tools
+
+squashfs-tools-ng [CLI, Библиотека] — Чтение и преобразование образов SquashFS, в том числе через rdsquashfs.
+https://github.com/AgentD/squashfs-tools-ng
+
+sasquatch [CLI] — Вариант unsquashfs для ряда нестандартных образов SquashFS.
+https://github.com/devttys0/sasquatch
+
+Jefferson [CLI] — Извлечение файловых деревьев из образов JFFS2.
+https://github.com/onekey-sec/jefferson
+
+UBI Reader [CLI, Библиотека] — Разбор физических блоков и извлечение содержимого UBI и UBIFS.
+https://github.com/onekey-sec/ubi_reader
+
+yaffshiv [CLI] — Извлечение файлов из образов YAFFS с дополнительными данными страниц NAND.
+https://github.com/devttys0/yaffshiv
+
+fsck.cramfs [CLI] — Проверка и извлечение содержимого образа cramfs.
+https://github.com/util-linux/util-linux/blob/master/disk-utils/fsck.cramfs.c
+
+simg2img [CLI] — Преобразование разреженного образа Android в непрерывное представление блоков.
+https://android.googlesource.com/platform/system/core/+/refs/heads/main/libsparse/simg2img.cpp
+
+lpunpack [CLI] — Извлечение логических разделов из Android super.img.
+https://android.googlesource.com/platform/system/extras/+/refs/heads/main/partition_tools/lpunpack.cc
+
+unpack_bootimg [CLI] — Просмотр параметров заголовка и выделение ядра и ramdisk из образов загрузки Android.
+https://android.googlesource.com/platform/system/tools/mkbootimg/+/refs/heads/main/unpack_bootimg.py
+
+Device Tree Compiler [CLI] — Преобразование бинарных описаний плат DTB в текст DTS и обратно.
+https://github.com/dgibson/dtc
+
+SRecord [CLI] — Просмотр и преобразование Intel HEX, Motorola S-record и других представлений ПЗУ.
+https://srecord.sourceforge.net/
+
+IntelHex [Библиотека] — Работа с адресами и диапазонами прошивок Intel HEX на Python.
+https://github.com/python-intelhex/intelhex
+
+ipsw [CLI] — Разбор контейнеров обновлений Apple, Mach-O и разделяемого кэша dyld.
+https://github.com/blacktop/ipsw
+
+
+Эмуляция и прошивки / Микроконтроллеры и отладочные адаптеры
+
+OpenOCD [CLI] — Связь GDB с процессорами, контроллерами и отладочными адаптерами по JTAG и SWD.
+https://openocd.org/
+
+pyOCD [CLI, Библиотека] — Отладка Arm Cortex-M и чтение состояния микроконтроллера из Python и GDB.
+https://github.com/pyocd/pyOCD
+
+probe-rs [CLI, Библиотека] — Управление отладочными адаптерами и исследование микроконтроллеров на Rust.
+https://github.com/probe-rs/probe-rs
+
+Black Magic Probe [Оборудование] — Аппаратный отладчик с собственным сервером протокола GDB.
+https://github.com/blackmagic-debug/blackmagic
+
+SEGGER J-Link [Оборудование] — Семейство отладочных адаптеров для наблюдения за микроконтроллерами.
+https://www.segger.com/products/debug-probes/j-link/
+
+J-Link GDB Server [CLI] — Связь GDB с процессором на плате через адаптер J-Link.
+https://kb.segger.com/J-Link_GDB_Server
+
+Ozone [GUI] — Просмотр трасс, исходного кода и машинных команд при отладке с SEGGER.
+https://www.segger.com/products/development-tools/ozone-j-link-debugger/
+
+SystemView [GUI] — Временная диаграмма прерываний, планировщика и событий встраиваемых приложений.
+https://www.segger.com/products/development-tools/systemview/
+
+ST-LINK/V2 [Оборудование] — Аппаратная отладка семейств STM8 и STM32.
+https://www.st.com/resource/en/user_manual/um1075-stlinkv2-incircuit-debuggerprogrammer-for-stm8-and-stm32-stmicroelectronics.pdf
+
+stlink [CLI] — Утилиты для работы с адаптерами ST-LINK, включая st-info и st-util.
+https://github.com/stlink-org/stlink
+
+STM32CubeProgrammer [GUI, CLI] — Чтение, просмотр, сравнение и проверка памяти устройств STM32.
+https://www.st.com/en/development-tools/stm32cubeprog.html
+
+DAPLink [Библиотека] — Открытая прошивка адаптеров Arm для CMSIS-DAP и отладочного последовательного порта.
+https://github.com/ARMmbed/DAPLink
+
+CMSIS-SVD Parser [Библиотека] — Получение описаний регистров и периферии микроконтроллеров из SVD на Python.
+https://github.com/cmsis-svd/cmsis-svd
+
+Cortex-Debug [Плагин] — Отладка микроконтроллеров Arm в VS Code с регистрами, SVD и периферией.
+https://github.com/Marus/cortex-debug
+
+TRACE32 [GUI, Оборудование] — Аппаратная отладка и трассировка исполнения на встраиваемых процессорах.
+https://www.lauterbach.com/
+
+AVRDUDE [CLI] — Чтение и проверка содержимого флеш-памяти и EEPROM контроллеров AVR.
+https://github.com/avrdudes/avrdude
+
+esptool [CLI] — Просмотр заголовков бинарных образов ESP и работа с флеш-памятью микроконтроллеров.
+https://github.com/espressif/esptool
+
+picotool [CLI] — Извлечение информации о программе из UF2, ELF и устройств семейства Raspberry Pi Pico.
+https://github.com/raspberrypi/picotool
+
+
+Электроника и детали / Сигналы, цифровые шины и USB
+
+PulseView [GUI] — Просмотр временных диаграмм и декодирование протоколов с анализаторов sigrok.
+https://github.com/sigrokproject/pulseview
+
+sigrok-cli [CLI] — Запись сигналов и пакетное декодирование протоколов средствами sigrok.
+https://github.com/sigrokproject/sigrok-cli
+
+libsigrok [Библиотека] — Единый API для получения измерений с поддерживаемых устройств.
+https://github.com/sigrokproject/libsigrok
+
+libsigrokdecode [Библиотека] — Декодеры цифровых протоколов, включая UART, SPI, I²C и CAN.
+https://github.com/sigrokproject/libsigrokdecode
+
+Saleae Logic 2 [GUI] — Исследование цифровых и аналоговых сигналов с декодированием протоколов.
+https://www.saleae.com/pages/downloads
+
+Saleae Logic Pro 8 [Оборудование] — Восьмиканальный USB-анализатор цифровых и аналоговых сигналов.
+https://www.saleae.com/products/saleae-logic-pro-8
+
+Analog Discovery 3 [Оборудование] — Осциллограф, логический анализатор и генератор сигналов в одном устройстве.
+https://digilent.com/shop/analog-discovery-3/
+
+WaveForms [GUI] — Просмотр и измерение осциллограмм с приборами Digilent.
+https://digilent.com/shop/software/digilent-waveforms/
+
+Bus Pirate [Оборудование] — Многофункциональный интерфейс для изучения обмена с микросхемами по последовательным шинам.
+https://buspirate.com/
+
+Scopy [GUI] — Осциллограф, анализатор спектра и цифровых сигналов для приборов Analog Devices.
+https://github.com/analogdevicesinc/scopy
+
+ngscopeclient [GUI] — Совместный анализ осциллограмм нескольких приборов с декодерами шин.
+https://github.com/ngscopeclient/scopehal-apps
+
+USBPcap [CLI] — Запись USB-запросов Windows для просмотра транзакций в Wireshark.
+https://github.com/desowin/usbpcap
+
+usbmon [CLI] — Подсистема записи событий и транзакций USB ядра Linux.
+https://docs.kernel.org/usb/usbmon.html
+
+USBView [GUI] — Дерево USB-устройств и просмотр конфигураций, интерфейсов и дескрипторов Windows.
+https://learn.microsoft.com/en-us/windows-hardware/drivers/debugger/usbview
+
+USB Device Tree Viewer [GUI] — Разбор концентраторов, портов, дескрипторов и соединений USB на Windows.
+https://www.uwe-sieber.de/usbtreeview_e.html
+
+usbutils [CLI] — Сведения Linux о шинах, устройствах, дескрипторах и топологии USB.
+https://github.com/gregkh/usbutils
+
+libusb [Библиотека] — Получение конфигураций и дескрипторов USB из приложений на C.
+https://github.com/libusb/libusb
+
+PyUSB [Библиотека] — Доступ к интерфейсам, дескрипторам и конечным точкам USB из Python.
+https://github.com/pyusb/pyusb
+
+hid-tools [CLI] — Декодирование дескрипторов отчётов и записей событий HID в Linux.
+https://pypi.org/project/hid-tools/
+
+can-utils [CLI] — Запись, просмотр и сопоставление кадров SocketCAN в Linux.
+https://github.com/linux-can/can-utils
+
+SavvyCAN [GUI] — Графики, выделение полей и сопоставление изменений в логах CAN.
+https://github.com/collin80/SavvyCAN
+
+cantools [CLI, Библиотека] — Декодирование и визуализация CAN-сообщений по базам DBC и ARXML.
+https://github.com/cantools/cantools
+
+python-can [Библиотека] — Чтение журналов и программная работа с интерфейсами CAN в Python.
+https://github.com/hardbyte/python-can
+
+GNU Radio [GUI, Библиотека] — Моделирование обработки сигналов и анализ записанных радиосигналов через блоки DSP.
+https://github.com/gnuradio/gnuradio
+
+Inspectrum [GUI] — Временной и спектральный анализ записей IQ для изучения параметров сигналов.
+https://github.com/miek/inspectrum
+
+Universal Radio Hacker [GUI] — Разметка записанных сигналов и исследование цифровой модуляции и структуры кадров.
+https://github.com/jopohl/urh
+
+
+Электроника и детали / Платы, микросхемы и логика
+
+KiCad [GUI] — Восстановление электрических схем и трасс печатных плат по измерениям и образцам.
+https://www.kicad.org/
+
+GerbView [GUI] — Просмотр отдельных и совмещённых слоёв Gerber и сверловки Excellon в KiCad.
+https://docs.kicad.org/master/en/gerbview/gerbview.html
+
+OpenBoardView [GUI] — Изучение расположения компонентов и электрических сетей по файлам BoardView.
+https://github.com/OpenBoardView/OpenBoardView
+
+Project IceStorm [CLI] — Разбор формата конфигурации и описаний элементов FPGA Lattice iCE40.
+https://github.com/YosysHQ/icestorm
+
+Project Trellis [CLI] — Инструменты описания архитектуры и битовых потоков FPGA ECP5.
+https://github.com/YosysHQ/prjtrellis
+
+Project X-Ray [CLI] — Документация и программные инструменты изучения архитектуры FPGA Xilinx 7.
+https://github.com/f4pga/prjxray
+
+Yosys [CLI] — Синтез и визуализация логических сетей на основе описаний RTL.
+https://github.com/YosysHQ/yosys
+
+Verilator [CLI] — Моделирование описаний Verilog и SystemVerilog с выводом временных трасс.
+https://github.com/verilator/verilator
+
+Icarus Verilog [CLI] — Компиляция и симуляция описаний логических схем на Verilog.
+https://github.com/steveicarus/iverilog
+
+GHDL [CLI] — Симуляция VHDL и запись изменений сигналов цифровых устройств.
+https://github.com/ghdl/ghdl
+
+GTKWave [GUI] — Просмотр логических сигналов и шин по файлам VCD, FST и GHW.
+https://github.com/gtkwave/gtkwave
+
+Surfer [GUI, Веб] — Интерактивное отображение временных диаграмм цифровых схем.
+https://surfer-project.org/
+
+Logisim-evolution [GUI] — Восстановление и проверка гипотез о работе комбинационных и последовательностных схем.
+https://github.com/logisim-evolution/logisim-evolution
+
+Digital [GUI] — Конструирование и пошаговое моделирование цифровых схем из базовых компонентов.
+https://github.com/hneemann/Digital
+
+KLayout [GUI] — Просмотр и измерение топологии интегральных схем в GDS и OASIS.
+https://www.klayout.de/
+
+Magic VLSI [GUI] — Работа со слоями и извлечение электрических соединений из топологии микросхем.
+https://opencircuitdesign.com/magic/
+
+Netgen [CLI] — Сопоставление электрических сетей схемы и топологии при проверке LVS.
+https://opencircuitdesign.com/netgen/
+
+Degate [GUI] — Разметка микрофотографий слоёв интегральных схем и восстановление связей элементов.
+https://github.com/DegateCommunity/Degate
+
+
+Электроника и детали / 3D-сканы и восстановление геометрии
+
+CloudCompare [GUI] — Регистрация облаков точек, измерения и сравнение скана с моделью.
+https://github.com/CloudCompare/CloudCompare
+
+MeshLab [GUI] — Очистка, совмещение и преобразование полигональных сеток по 3D-сканам.
+https://github.com/cnr-isti-vclab/meshlab
+
+FreeCAD [GUI] — Восстановление параметрической геометрии детали по размерам, сечениям и сеткам.
+https://www.freecad.org/
+
+Geomagic Design X [GUI] — Построение параметрической CAD-модели по данным сканирования.
+https://hexagon.com/products/geomagic-design-x
+
+QUICKSURFACE [GUI] — Аппроксимация отсканированных поверхностей и построение модели CAD.
+https://www.quicksurface.com/
+
+Rhino [GUI] — Подгонка сечений и NURBS-поверхностей по точкам и полигональным сеткам.
+https://www.rhino3d.com/
+
+Blender [GUI] — Ретопология, измерение и ручное восстановление поверхности отсканированного объекта.
+https://github.com/blender/blender
+
+COLMAP [GUI, CLI] — Восстановление положения камер и геометрии объекта по перекрывающимся фотографиям.
+https://github.com/colmap/colmap
+
+Meshroom [GUI] — Фотограмметрия и построение трёхмерной модели из набора фотографий.
+https://github.com/alicevision/Meshroom
+
+OpenMVS [CLI, Библиотека] — Получение плотного облака точек, сетки и текстур из нескольких видов объекта.
+https://github.com/cdcseacave/openMVS
+
+Open3D [Библиотека] — Регистрация облаков, сегментация и восстановление поверхностей в Python или C++.
+https://github.com/isl-org/Open3D
+
+Point Cloud Library [Библиотека] — Фильтрация, выделение геометрических примитивов и совмещение облаков точек.
+https://github.com/PointCloudLibrary/pcl
+
+PDAL [CLI, Библиотека] — Построение конвейеров чтения, преобразования и фильтрации данных LiDAR.
+https://github.com/PDAL/PDAL
+
+trimesh [Библиотека] — Анализ геометрии и топологии треугольных сеток в Python.
+https://github.com/mikedh/trimesh
+
+Open CASCADE Technology [Библиотека] — Обработка B-Rep, сечений и точной геометрии CAD через C++.
+https://github.com/Open-Cascade-SAS/OCCT
+
+
+Графика и ресурсы / Кадры и команды GPU
+
+RenderDoc [GUI] — Разбор захвата кадра по вызовам отрисовки, текстурам, буферам и состоянию конвейера.
+https://github.com/baldurk/renderdoc
+
+PIX on Windows [GUI] — Просмотр захваченных кадров и профиля работы CPU и GPU в Direct3D 12.
+https://devblogs.microsoft.com/pix/
+
+NVIDIA Nsight Graphics [GUI] — Отладка отрисовки, изучение ресурсов и профилирование шейдеров на GPU NVIDIA.
+https://developer.nvidia.com/nsight-graphics
+
+NVIDIA Nsight Systems [GUI] — Совмещённая временная шкала вызовов CPU, вычислений CUDA и операций GPU.
+https://developer.nvidia.com/nsight-systems
+
+NVIDIA Nsight Compute [GUI, CLI] — Разбор метрик вычислительных ядер CUDA на уровне инструкций.
+https://developer.nvidia.com/nsight-compute
+
+Radeon GPU Profiler [GUI] — Изучение очередей, событий и длительности выполнения команд на GPU AMD.
+https://gpuopen.com/rgp/
+
+Radeon Memory Visualizer [GUI] — Разбор выделений видеопамяти, времени жизни и размещения графических ресурсов.
+https://gpuopen.com/rmv/
+
+Radeon GPU Analyzer [GUI, CLI] — Автономная компиляция шейдеров и просмотр машинного представления AMD ISA.
+https://gpuopen.com/rga/
+
+GPUView [GUI] — Хронология работы графического планировщика, потоков CPU и очередей GPU по ETW.
+https://learn.microsoft.com/en-us/windows-hardware/drivers/display/using-gpuview
+
+apitrace [GUI, CLI] — Запись, воспроизведение и изучение последовательностей вызовов графических API.
+https://github.com/apitrace/apitrace
+
+GFXReconstruct [CLI] — Захват и воспроизведение потока графических команд Vulkan и Direct3D 12.
+https://github.com/LunarG/gfxreconstruct
+
+Spector.js [Плагин, Веб] — Просмотр вызовов WebGL, шейдеров и состояния кадра в браузере.
+https://github.com/BabylonJS/Spector.js
+
+Android GPU Inspector [GUI] — Разбор отдельных кадров и системных профилей GPU на Android.
+https://github.com/google/agi
+
+Xcode Metal Debugger [GUI] — Исследование команд, буферов и шейдеров по захвату кадра Metal на Apple.
+https://developer.apple.com/documentation/xcode/metal-debugger
+
+Tracy [GUI] — Сопоставление зон исполнения CPU, кадров и графических операций по времени.
+https://github.com/wolfpld/tracy
+
+
+Графика и ресурсы / Шейдеры и модели
+
+SPIRV-Tools [CLI, Библиотека] — Ассемблирование, дизассемблирование и проверка промежуточного кода SPIR-V.
+https://github.com/KhronosGroup/SPIRV-Tools
+
+SPIRV-Cross [CLI, Библиотека] — Восстановление представления GLSL, HLSL и MSL по SPIR-V, получение описаний ресурсов.
+https://github.com/KhronosGroup/SPIRV-Cross
+
+glslang [CLI, Библиотека] — Проверка GLSL и получение эталонного представления SPIR-V для сравнения.
+https://github.com/KhronosGroup/glslang
+
+DirectX Shader Compiler [CLI, Библиотека] — Компиляция HLSL и вывод содержимого контейнеров шейдеров DXIL.
+https://github.com/microsoft/DirectXShaderCompiler
+
+HLSLcc [Библиотека] — Преобразование байткода Direct3D в исходное представление других шейдерных языков.
+https://github.com/Unity-Technologies/HLSLcc
+
+Shader Playground [Веб] — Исходники веб-интерфейса для сравнения результатов компиляции HLSL, GLSL и SPIR-V.
+https://github.com/tgjones/shader-playground
+
+Shadered [GUI] — Интерактивная разработка и пошаговая отладка шейдеров с просмотром значений.
+https://github.com/dfranx/SHADERed
+
+cuobjdump [CLI] — Вывод встроенных в программу CUDA секций PTX и машинного кода GPU.
+https://docs.nvidia.com/cuda/cuda-binary-utilities/index.html#cuobjdump
+
+nvdisasm [CLI] — Дизассемблирование файлов CUBIN с отображением потока управления NVIDIA SASS.
+https://docs.nvidia.com/cuda/cuda-binary-utilities/index.html#nvdisasm
+
+DirectXTex [CLI, Библиотека] — Изучение и преобразование форматов DDS, пикселей, сжатия и уровней детализации.
+https://github.com/microsoft/DirectXTex
+
+KTX-Software [CLI, Библиотека] — Проверка и чтение метаданных текстур KTX и KTX2.
+https://github.com/KhronosGroup/KTX-Software
+
+Compressonator [GUI, CLI, Библиотека] — Сравнение форматов и артефактов сжатия текстур, анализ блоков.
+https://github.com/GPUOpen-Tools/compressonator
+
+Assimp [CLI, Библиотека] — Загрузка сцен, иерархий, сеток и материалов из различных форматов 3D.
+https://github.com/assimp/assimp
+
+glTF Validator [CLI, Веб] — Проверка структуры, ссылок на буферы и ограничений файлов glTF и GLB.
+https://github.com/KhronosGroup/glTF-Validator
+
+glTF Transform [CLI, Библиотека] — Сводка по узлам, материалам, текстурам и геометрии glTF.
+https://github.com/donmccurdy/glTF-Transform
+
+Netron [GUI, Веб] — Просмотр графов, тензоров и операторов моделей ONNX, TFLite и других форматов.
+https://github.com/lutzroeder/netron
+
+
+Графика и ресурсы / Игровые движки и контейнеры
+
+Unity Frame Debugger [GUI] — Просмотр отрисовки сцены Unity по событиям, проходам и вызовам рисования.
+https://docs.unity3d.com/Manual/FrameDebugger.html
+
+Unity Memory Profiler [Плагин] — Сравнение снимков памяти Unity и анализ связей управляемых и нативных объектов.
+https://docs.unity3d.com/Packages/com.unity.memoryprofiler@1.1/manual/index.html
+
+AssetRipper [GUI] — Изучение сериализованных файлов Unity и их представление в виде проекта.
+https://github.com/AssetRipper/AssetRipper
+
+AssetStudio [GUI] — Просмотр ресурсов Unity, связей и содержимого AssetBundle. Исходный проект архивирован.
+https://github.com/Perfare/AssetStudio
+
+UnityPy [Библиотека] — Чтение сериализованных объектов, текстур и контейнеров Unity из Python.
+https://github.com/K0lb3/UnityPy
+
+AssetsTools.NET [Библиотека] — Программный разбор структур файлов ассетов и пакетов Unity на C#.
+https://github.com/nesrak1/AssetsTools.NET
+
+UABEA [GUI] — Просмотр сериализованных полей и таблиц ресурсов в пакетах Unity.
+https://github.com/nesrak1/UABEA
+
+Cpp2IL [CLI] — Восстановление описаний сборок и анализ представления методов Unity IL2CPP.
+https://github.com/SamboyCoding/Cpp2IL
+
+Il2CppDumper [CLI] — Изучение соответствий типов и методов из бинарного файла и метаданных Unity IL2CPP.
+https://github.com/Perfare/Il2CppDumper
+
+Unreal Insights [GUI] — Исследование трасс кадров, потоков, загрузки ресурсов и памяти Unreal Engine.
+https://dev.epicgames.com/documentation/en-us/unreal-engine/unreal-insights-in-unreal-engine
+
+FModel [GUI] — Просмотр пакетов и сериализованных ресурсов Unreal Engine.
+https://github.com/4sval/FModel
+
+CUE4Parse [Библиотека] — Чтение пакетов, свойств и типов объектов Unreal Engine из .NET.
+https://github.com/FabianFG/CUE4Parse
+
+UAssetGUI [GUI] — Просмотр таблиц имён, импортов, экспортов и свойств в файлах UAsset.
+https://github.com/atenfyr/UAssetGUI
+
+UAssetAPI [Библиотека] — Чтение сериализованных ассетов и байткода Kismet в формате Unreal Engine.
+https://github.com/atenfyr/UAssetAPI
+
+UE Viewer [GUI] — Просмотр моделей, анимаций, материалов и текстур в пакетах Unreal.
+https://github.com/gildor2/UEViewer
+
+Godot RE Tools [GUI, CLI] — Исследование пакетов PCK, ресурсов и байткода GDScript в проектах Godot.
+https://github.com/GDRETools/gdsdecomp
+
+ValveResourceFormat [GUI, CLI, Библиотека] — Разбор и просмотр скомпилированных ресурсов Source 2, карт и моделей.
+https://github.com/ValveResourceFormat/ValveResourceFormat
+
+VPKEdit [GUI, CLI] — Просмотр структуры архивов VPK и других игровых контейнеров.
+https://github.com/craftablescience/VPKEdit
+
+VTFEdit Reloaded [GUI] — Исследование форматов текстур и параметров материалов Source.
+https://github.com/Sky-rym/VTFEdit-Reloaded
+
+Tiled [GUI] — Просмотр слоёв, тайлов и свойств двумерных карт TMX и JSON.
+https://github.com/mapeditor/tiled
+
+vgmstream [CLI, Библиотека] — Распознавание контейнеров и декодирование потоковых звуковых форматов игр.
+https://github.com/vgmstream/vgmstream

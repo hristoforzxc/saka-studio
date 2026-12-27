@@ -1,0 +1,155 @@
+"""Read-only batch commands, shared by the Python script and windowless Windows EXE."""
+
+import argparse
+import json
+import os
+import sys
+
+from project_core import (
+    MAX_SOURCES,
+    MODES,
+    checked_path,
+    local_path,
+    scan,
+    search,
+    search_bytes,
+)
+from project_io import changes, csv_bytes, dump_project, load_project
+
+
+class UsageError(ValueError):
+    pass
+
+
+class Parser(argparse.ArgumentParser):
+    def error(self, message):
+        # argparse diagnostics can echo the query, arguments and local paths.
+        raise UsageError("Проверьте параметры команды. Справка доступна через --help.")
+
+
+def _parser():
+    program = "SakaStudio.exe --project-cli" if getattr(sys, "frozen", False) else "python project_cli.py"
+    parser = Parser(
+        prog=program, description="saka studio · Работа с локальными снимками файлов.", allow_abbrev=False
+    )
+    commands = parser.add_subparsers(dest="command", required=True)
+    inventory = commands.add_parser("scan", help="Создать снимок .saka", allow_abbrev=False)
+    inventory.add_argument("paths", metavar="PATH", nargs="+", help="Файл или папка, можно указать несколько")
+    find = commands.add_parser("search", help="Найти текст или байты по снимку", allow_abbrev=False)
+    find.add_argument("project", metavar="NAME.saka", help="Снимок локальных файлов")
+    find.add_argument("query", metavar="QUERY", help="Точный текст или последовательность HEX")
+    find.add_argument("--mode", choices=MODES, default="UTF-8", help="Режим поиска (по умолчанию UTF-8)")
+    diff = commands.add_parser("diff", help="Сравнить два снимка", allow_abbrev=False)
+    diff.add_argument("old", metavar="OLD.saka", help="Исходный снимок")
+    diff.add_argument("new", metavar="NEW.saka", help="Новый снимок")
+    for command in (inventory, find, diff):
+        command.add_argument(
+            "-o",
+            "--output",
+            required=True,
+            metavar="FILE",
+            help="Новый файл .saka" if command is inventory else "Новый файл .csv или .json",
+        )
+    return parser
+
+
+def _message(text):
+    if sys.stderr is not None:
+        try:
+            print(text, file=sys.stderr)
+        except (OSError, ValueError):
+            pass  # The GUI build has no console. Preserve exit codes if a pipe closes.
+
+
+def _output(args):
+    path = local_path(args.output)
+    if args.command == "scan":
+        if path.suffix.lower() != ".saka":
+            raise UsageError("Для снимка требуется расширение .saka.")
+    elif path.suffix.lower() not in (".json", ".csv"):
+        raise UsageError("Для отчёта требуется расширение .json или .csv.")
+    checked_path(path.parent)
+    if os.path.lexists(path):
+        raise FileExistsError
+    return path
+
+
+def _save(path, payload):
+    # Exclusive create also prevents overwriting a file created during a long scan.
+    stream = path.open("xb")
+    try:
+        with stream:
+            stream.write(payload)
+    except (OSError, KeyboardInterrupt):
+        path.unlink(missing_ok=True)
+        raise
+
+
+def _run(args):
+    output = _output(args)
+    partial = False
+    if args.command == "scan":
+        if len(args.paths) > MAX_SOURCES:
+            raise UsageError(f"Можно передать до {MAX_SOURCES} источников.")
+        paths = [str(local_path(value)) for value in args.paths]
+        result = scan(paths)
+        partial = bool(result["errors"] or result["truncated"])
+        if partial and not result["files"]:
+            _message("Не удалось прочитать файлы источников. Снимок не создан.")
+            return 1
+        payload = dump_project(paths, result["files"], partial=partial)
+    else:
+        if args.command == "search":
+            try:
+                search_bytes(args.query, args.mode)
+            except ValueError as exc:
+                raise UsageError("Проверьте длину и формат поискового запроса.") from exc
+            snapshot = load_project(args.project)
+            result = search(snapshot["files"], args.query, args.mode)
+            partial = bool(snapshot.get("partial", False) or result["errors"] or result["truncated"])
+            rows = result["hits"]
+            document = {"hits": rows, "error_count": len(result["errors"]), "truncated": result["truncated"]}
+            fields = ("path", "offset", "length", "preview")
+        else:
+            old = load_project(args.old)
+            new = load_project(args.new)
+            partial = old.get("partial", False) or new.get("partial", False)
+            rows = [row for row in changes(old["files"], new["files"]) if row["status"] != "unchanged"]
+            document = {"changes": rows}
+            fields = ("status", "path", "old_path", "size", "old_size", "sha256", "old_sha256")
+        if output.suffix.lower() == ".csv":
+            payload = csv_bytes(rows, [(key, key) for key in fields])
+        else:
+            if partial:
+                document["partial"] = True
+            payload = json.dumps(document, ensure_ascii=False, indent=2).encode("utf-8")
+    _save(output, payload)
+    if partial:
+        _message(
+            "Частичный результат записан. Исходный снимок неполный, файлы пропущены или достигнут лимит."
+        )
+        return 3
+    return 0
+
+
+def main(argv=None) -> int:
+    try:
+        try:
+            args = _parser().parse_args(argv)
+        except SystemExit as exc:  # argparse --help
+            return int(exc.code or 0)
+        return _run(args)
+    except UsageError as exc:
+        _message(str(exc))
+        return 2
+    except FileExistsError:
+        _message("Выходной файл уже существует. Выберите новое имя.")
+    except (ValueError, OSError, OverflowError):
+        _message("Не удалось прочитать источники, проверить снимок или записать результат.")
+    except KeyboardInterrupt:
+        return 130
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

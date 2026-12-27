@@ -1,0 +1,23 @@
+import std.result;
+import model;
+import scan;
+import detect;
+import headers;
+import fileops;
+import stringindex;
+
+pub func inspect(path: String, full: Bool) -> std.result.Result<String,String> {
+    let stat = scan.read_file(path, if full { 100663296 } else { 16777216 })?;
+    let r = headers.parse(model.make(detect.identify(stat.prefix),stat.size),stat.prefix);
+    let strings = stringindex.index_text(stat.prefix,r);
+    return ::Ok("{" + scan.to_json(stat) + "," + model.render(r) + ",\"strings\":" + strings + ",\"engine\":\"Sakust\"}");
+}
+
+
+pub func locate(path: String, needle: Bytes, start: Int, reverse: Bool) -> std.result.Result<Int,String> {
+    return fileops.locate(path,needle,start,reverse);
+}
+
+pub func compare(path: String, other: String) -> std.result.Result<String,String> {
+    return fileops.compare(path,other);
+}

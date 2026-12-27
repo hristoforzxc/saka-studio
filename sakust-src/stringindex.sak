@@ -1,0 +1,92 @@
+// Bounded string index for both the native CLI and the desktop viewer. Offsets are bytes.
+import model;
+
+// A printable ASCII character or a complete valid Unicode scalar in UTF-8.
+func width(b: Bytes, p: Int) -> Int {
+    let x = byte_at(b,p);
+    if x < 128 { return if x >= 32 && x < 127 { 1 } else { 0 }; }
+    if x < 194 || x > 244 || p+1 >= len(b) { return 0; }
+    let y = byte_at(b,p+1);
+    if y < 128 || y > 191 { return 0; }
+    if x < 224 { return if x == 194 && y < 160 { 0 } else { 2 }; }
+    if (x == 224 && y < 160) || (x == 237 && y > 159) || p+2 >= len(b) { return 0; }
+    let z = byte_at(b,p+2);
+    if z < 128 || z > 191 { return 0; }
+    if x < 240 { return 3; }
+    if (x == 240 && y < 144) || (x == 244 && y > 143) || p+3 >= len(b) { return 0; }
+    let w = byte_at(b,p+3);
+    return if w >= 128 && w <= 191 { 4 } else { 0 };
+}
+
+// In arbitrary binary data, limit the wide heuristic to ASCII and Russian letters.
+func wide(low: Int, high: Int) -> Bool {
+    return (high == 0 && low >= 32 && low <= 126) ||
+           (high == 4 && (low == 1 || (low >= 16 && low <= 79) || low == 81));
+}
+
+func wide_text(b: Bytes, start: Int, end: Int, be: Bool) -> String {
+    var out: Array<U8> = [];
+    var p = start;
+    while p < end {
+        let low = byte_at(b,p + (if be { 1 } else { 0 }));
+        let high = byte_at(b,p + (if be { 0 } else { 1 }));
+        if high == 0 {
+            push(out,to_u8(low));
+        } else {
+            let cp = high * 256 + low;
+            push(out,to_u8(192 + cp / 64));
+            push(out,to_u8(128 + cp % 64));
+        }
+        p = p + 2;
+    }
+    return decode_utf8(take_bytes(out));
+}
+
+pub func index_text(b: Bytes, r: model.Report) -> String {
+    var rows: Array<String> = [];
+    let be = r.kind == "Текст UTF-16 BE";
+    let lo = if be { 1 } else { 0 };
+    let hi = 1-lo;
+    let encoding = if be { "UTF-16 BE" } else { "UTF-16 LE" };
+    var u = if r.kind == "Текст UTF-8" && len(b)>=3 && byte_at(b,0)==239 && byte_at(b,1)==187 && byte_at(b,2)==191 { 3 } else { 0 };
+    var utf8_end = -1;
+    var w = 0;
+    var p = 0;
+    while p < len(b) && len(rows) < 60000 {
+        if p >= w && p+1 != utf8_end && p+10 <= len(b) && wide(byte_at(b,p+lo),byte_at(b,p+hi)) {
+            w = p+2;
+            while w+1 < len(b) && w-p < 1024 && wide(byte_at(b,w+lo),byte_at(b,w+hi)) { w = w+2; }
+            if w-p >= 10 {
+                let text = wide_text(b,p,w,be);
+                if len(trim(text)) > 0 { push(rows,f"[{p},{model.q(encoding)},{w-p},{model.q(text)}]"); }
+            } else { w = p+1; }
+        }
+        if p >= u && len(rows) < 60000 {
+            u = p;
+            var chars = 0;
+            while u < len(b) && chars < 512 {
+                let n = width(b,u);
+                if n == 0 { break; }
+                u = u + n;
+                chars = chars+1;
+            }
+            if chars >= 5 {
+                utf8_end = u;
+                let text = decode_utf8(slice(b,p,u));
+                if len(trim(text)) > 0 { push(rows,f"[{p},\"UTF-8\",{u-p},{model.q(text)}]"); }
+            }
+        }
+        p = p+1;
+    }
+    if r.size > len(b) { model.note(r,f"Строки индексируются в первых {len(b)/1048576} МиБ. Поиск байтов охватывает весь файл."); }
+    if len(rows) >= 60000 { model.note(r,"Индекс ограничен первыми 60 000 строками. Поиск байтов охватывает весь файл."); }
+    return "[" + join(rows,",") + "]";
+}
+
+func test_unicode() {
+    let text = encode_utf8("Привет мир");
+    assert(index_text(text,model.make("",len(text))) == "[[0,\"UTF-8\",19,\"Привет мир\"]]","UTF-8 byte length");
+    let raw = bytes_from([31,4,64,4,56,4,50,4,53,4,66,4]);
+    assert(index_text(raw,model.make("",len(raw))) == "[[0,\"UTF-16 LE\",12,\"Привет\"]]","Cyrillic UTF-16");
+    assert(index_text(bytes_from([240,128,128,128,237,160,128,244,144,128,128]),model.make("",11)) == "[]","Invalid UTF-8");
+}

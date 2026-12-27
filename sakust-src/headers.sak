@@ -1,0 +1,234 @@
+// Describe the original bytes of well-known headers. Every field retains its file offset.
+import std.binary;
+import model;
+
+func hexfield(r: model.Report, title: String, p: Int, n: Int, v: Int, note: String) {
+    model.field(r, title, p, n, model.hex(v), note);
+}
+func word(b: Bytes, p: Int, be: Bool) -> Int {
+    if be { return std.binary.u16be(b,p); }
+    return std.binary.u16le(b,p);
+}
+func num(b: Bytes, p: Int, n: Int, be: Bool) -> Int {
+    if n == 2 { return word(b,p,be); }
+    if n == 4 { return if be { std.binary.u32be(b,p) } else { std.binary.u32le(b,p) }; }
+    return if be { std.binary.i64be(b,p) } else { std.binary.i64le(b,p) };
+}
+func pe_arch(id: Int) -> String {
+    if id == 34404 { return "x86-64"; }
+    if id == 332 { return "x86"; }
+    if id == 43620 { return "ARM64"; }
+    if id == 452 || id == 450 { return "Thumb"; }
+    if id == 448 { return "ARM"; }
+    return "";
+}
+func perms(flags: Int) -> String {
+    var s = "";
+    if model.flag(flags,1073741824) { s = "R"; }
+    if model.flag(flags,2147483648) { s = s + "W"; }
+    if model.flag(flags,536870912) { s = s + "X"; }
+    return s;
+}
+
+// RUNTIME_FUNCTION records from the x64 PE exception directory carry real bounds.
+func ranges(r: model.Report, b: Bytes, dir: Int) {
+    let va = model.add(r.base,std.binary.u32le(b,dir));
+    let size = std.binary.u32le(b,dir + 4);
+    if size == 0 || va < 0 { return; }
+    let p = model.offset(r,va);
+    if p < 0 || p >= len(b) { return; }
+    let count = min(min(size,len(b)-p) / 12,50000);
+    for i in 0..count {
+        let at = p + 12*i;
+        let lo = std.binary.u32le(b,at);
+        let hi = std.binary.u32le(b,at+4);
+        if hi <= lo || lo == 0 { continue; }
+        let first = model.add(r.base,lo);
+        let pos = model.offset(r,first);
+        if pos >= 0 && model.offset(r,model.add(r.base,hi-1)) == pos + (hi-lo-1) {
+            let h = model.hex(first);
+            model.function_row(r,"sub_" + slice(h,2,len(h)),pos,first,hi-lo,".pdata");
+        }
+    }
+    if size / 12 > count { model.note(r,"Показана доступная часть таблицы функций PE."); }
+}
+
+func pe(src: model.Report,b: Bytes) -> model.Report {
+    var r = src;
+    model.field(r,"DOS.e_magic",0,2,"MZ","Заголовок DOS");
+    if !model.room(b,60,4) { model.note(r,"Неполный заголовок DOS."); return r; }
+    let nt = std.binary.u32le(b,60);
+    hexfield(r,"DOS.e_lfanew",60,4,nt,"Смещение заголовка PE");
+    if !model.room(b,nt,24) || std.binary.u32le(b,nt) != 17744 {
+        model.note(r,"Сигнатура PE не найдена по адресу из заголовка DOS."); return r;
+    }
+    model.field(r,"NT.Signature",nt,4,"PE","Формат Windows Portable Executable");
+    let machine = std.binary.u16le(b,nt+4);
+    let count = std.binary.u16le(b,nt+6);
+    let opt = nt+24;
+    let span = std.binary.u16le(b,nt+20);
+    r.arch = pe_arch(machine);
+    hexfield(r,"COFF.Machine",nt+4,2,machine,r.arch);
+    model.field(r,"COFF.NumberOfSections",nt+6,2,str(count),"Число записей в таблице секций");
+    hexfield(r,"COFF.TimeDateStamp",nt+8,4,std.binary.u32le(b,nt+8),"Метка времени или идентификатор сборки");
+    hexfield(r,"COFF.SizeOfOptionalHeader",nt+20,2,span,"Длина дополнительного заголовка");
+    hexfield(r,"COFF.Characteristics",nt+22,2,std.binary.u16le(b,nt+22),"Атрибуты образа");
+    if !model.room(b,opt,span) || span < 96 { model.note(r,"Образ PE без полного дополнительного заголовка."); return r; }
+    let magic = std.binary.u16le(b,opt);
+    let wide = magic == 523;
+    if magic != 267 && !wide { model.note(r,"Неизвестная версия заголовка PE."); return r; }
+    r.bits = if wide { 64 } else { 32 };
+    r.kind = if wide { "PE32+" } else { "PE32" };
+    hexfield(r,"Optional.Magic",opt,2,magic,r.kind);
+    let n = if wide { 8 } else { 4 };
+    r.base = num(b,opt+32-n,n,false);
+    let rva = std.binary.u32le(b,opt+16);
+    if rva > 0 { r.entry = model.add(r.base,rva); }
+    hexfield(r,"AddressOfEntryPoint",opt+16,4,rva,"RVA точки входа");
+    hexfield(r,"ImageBase",opt+32-n,n,r.base,"Предпочтительная база образа");
+    hexfield(r,"SectionAlignment",opt+32,4,std.binary.u32le(b,opt+32),"Выравнивание секций в памяти");
+    hexfield(r,"FileAlignment",opt+36,4,std.binary.u32le(b,opt+36),"Выравнивание секций в файле");
+    hexfield(r,"SizeOfImage",opt+56,4,std.binary.u32le(b,opt+56),"Размер загруженного образа");
+    let headers = std.binary.u32le(b,opt+60);
+    hexfield(r,"SizeOfHeaders",opt+60,4,headers,"Размер заголовков");
+    hexfield(r,"Subsystem",opt+68,2,std.binary.u16le(b,opt+68),"Подсистема Windows");
+    model.mapping(r,0,r.base,headers);
+    let dirs = opt + if wide { 112 } else { 96 };
+    let n_dirs = if dirs <= opt+span { min((opt+span-dirs)/8,std.binary.u32le(b,dirs-4)) } else { 0 };
+    let names = ["Export","Import","Resource","Exception","Security","BaseReloc","Debug","Architecture","GlobalPtr","TLS","LoadConfig","BoundImport","IAT","DelayImport","CLR","Reserved"];
+    for i in 0..min(n_dirs,16) {
+        let p = dirs+i*8;
+        let a = std.binary.u32le(b,p);
+        let bytes = std.binary.u32le(b,p+4);
+        if a == 0 && bytes == 0 { continue; }
+        let what = if i == 4 { "Смещение" } else { "RVA" };
+        hexfield(r,"Directory."+names[i],p,8,a,f"{what} · {bytes} Б");
+        if i == 14 && a != 0 { r.kind = r.kind + " · .NET"; }
+    }
+    for i in 0..min(count,4096) {
+        let p = opt + span + 40*i;
+        if !model.room(b,p,40) { model.note(r,"Неполная таблица секций PE."); break; }
+        let name = model.cstr(b,p,8);
+        let a = std.binary.u32le(b,p+12);
+        let size = std.binary.u32le(b,p+16);
+        let off = std.binary.u32le(b,p+20);
+        let flags = perms(std.binary.u32le(b,p+36));
+        model.section(r,name,off,size,model.add(r.base,a),flags);
+        let key = f"Section[{i}] {name}";
+        hexfield(r,key+".VirtualAddress",p+12,4,a,"RVA секции");
+        hexfield(r,key+".SizeOfRawData",p+16,4,size,"Размер в файле");
+        hexfield(r,key+".PointerToRawData",p+20,4,off,flags);
+    }
+    r.start = model.offset(r,r.entry);
+    if machine == 34404 && n_dirs > 3 && count <= 256 { ranges(r,b,dirs+24); }
+    return r;
+}
+
+func elf(src: model.Report,b: Bytes) -> model.Report {
+    var r = src;
+    if len(b) < 16 { model.note(r,"Неполная сигнатура ELF."); return r; }
+    let cls = byte_at(b,4);
+    let enc = byte_at(b,5);
+    if (cls != 1 && cls != 2) || (enc != 1 && enc != 2) { model.note(r,"Неизвестный класс ELF или порядок байтов."); return r; }
+    let n = cls*4;
+    let be = enc == 2;
+    if len(b) < 40 + 3*n { model.note(r,"Неполный заголовок ELF."); return r; }
+    r.bits = n*8;
+    r.endian = if be { "BIG" } else { "LITTLE" };
+    let id = word(b,18,be);
+    let cpu = {3:"x86",62:"x86-64",183:"ARM64",40:"ARM",20:"PPC",21:"PPC64",8:"MIPS"+str(r.bits),243:"RISC-V "+str(r.bits),2:"SPARC"};
+    r.arch = get_or(cpu,id,"");
+    r.entry = num(b,24,n,be);
+    model.field(r,"e_ident",0,16,"ELF" + str(r.bits),r.endian);
+    hexfield(r,"e_type",16,2,word(b,16,be),"Тип объекта");
+    hexfield(r,"e_machine",18,2,id,r.arch);
+    hexfield(r,"e_entry",24,n,r.entry,"Виртуальный адрес точки входа");
+    let ph = num(b,24+n,n,be);
+    let sh = num(b,24+2*n,n,be);
+    hexfield(r,"e_phoff",24+n,n,ph,"Заголовки сегментов");
+    hexfield(r,"e_shoff",24+2*n,n,sh,"Заголовки секций");
+    let p = 30+3*n;
+    let stride = word(b,p,be);
+    let count = word(b,p+2,be);
+    model.field(r,"e_phnum",p+2,2,str(count),"Количество сегментов");
+    model.field(r,"e_shnum",p+6,2,str(word(b,p+6,be)),"Количество секций");
+    if ph >= 0 && ph < len(b) && stride >= (if n == 4 { 32 } else { 56 }) {
+        for i in 0..min(count,4096) {
+            let q = ph + stride*i;
+            if !model.room(b,q,stride) { break; }
+            if num(b,q,4,be) != 1 { continue; }
+            let off = num(b,q+n,n,be);
+            let va = num(b,q+2*n,n,be);
+            let size = num(b,q+4*n,n,be);
+            let flag = num(b,q+(if n==4 { 24 } else { 4 }),4,be);
+            var perm = if model.flag(flag,4) { "R" } else { "" };
+            if model.flag(flag,2) { perm = perm+"W"; }
+            if model.flag(flag,1) { perm = perm+"X"; }
+            model.section(r,f"LOAD {i}",off,size,va,perm);
+            if va >= 0 && off >= 0 && va >= off && (r.base < 0 || va-off < r.base) { r.base = va-off; }
+        }
+    }
+    if r.entry > 0 { r.start = model.offset(r,r.entry); }
+    return r;
+}
+
+func macho(src: model.Report,b: Bytes) -> model.Report {
+    var r = src;
+    let magic = std.binary.hex(slice(b,0,4));
+    let wide = magic == "cffaedfe" || magic == "feedfacf";
+    let be = magic == "feedface" || magic == "feedfacf";
+    if !be && !wide && magic != "cefaedfe" {
+        model.field(r,"fat_header.magic",0,4,magic,"Универсальный Mach-O");
+        if len(b) >= 8 { model.field(r,"nfat_arch",4,4,str(num(b,4,4,byte_at(b,0)==202)),"Срезы архитектур"); }
+        return r;
+    }
+    if len(b) < 28 { model.note(r,"Короткий заголовок Mach-O."); return r; }
+    r.bits = if wide { 64 } else { 32 };
+    r.endian = if be { "BIG" } else { "LITTLE" };
+    let cpu = num(b,4,4,be);
+    r.arch = get_or({7:"x86",16777223:"x86-64",12:"ARM",16777228:"ARM64"},cpu,"");
+    model.field(r,"mach_header.magic",0,4,magic,r.endian);
+    hexfield(r,"cputype",4,4,cpu,r.arch);
+    hexfield(r,"filetype",12,4,num(b,12,4,be),"Тип объекта Mach-O");
+    model.field(r,"ncmds",16,4,str(num(b,16,4,be)),"Число команд загрузки");
+    hexfield(r,"sizeofcmds",20,4,num(b,20,4,be),"Общая длина команд");
+    hexfield(r,"flags",24,4,num(b,24,4,be),"Атрибуты Mach-O");
+    return r;
+}
+
+pub func parse(src: model.Report, b: Bytes) -> model.Report {
+    if src.kind == "PE" { return pe(src,b); }
+    if src.kind == "ELF" { return elf(src,b); }
+    if src.kind == "Mach-O" { return macho(src,b); }
+    var r = src;
+    if r.kind == "Java Class" && len(b)>=10 {
+        r.arch = "JVM";
+        r.endian = "BIG";
+        model.field(r,"major_version",6,2,str(word(b,6,true)),"Версия класса JVM");
+        model.field(r,"constant_pool_count",8,2,str(word(b,8,true)),"Индекс за последней константой");
+    } else if r.kind == "PNG" && len(b)>=29 {
+        model.field(r,"IHDR.width",16,4,str(num(b,16,4,true)),"Ширина в пикселях");
+        model.field(r,"IHDR.height",20,4,str(num(b,20,4,true)),"Высота в пикселях");
+        model.field(r,"IHDR.depth",24,1,str(byte_at(b,24)),"Бит на канал");
+    } else if r.kind == "SQLite" && len(b)>=100 {
+        let page = word(b,16,true);
+        model.field(r,"Page size",16,2,str(if page==1 { 65536 } else { page }),"Размер страницы в байтах");
+        model.field(r,"Page count",28,4,str(num(b,28,4,true)),"Страниц в заголовке");
+        model.field(r,"User version",60,4,str(std.binary.i32be(b,60)),"Версия приложения");
+    } else if r.kind == "WebAssembly" && len(b)>=8 {
+        r.arch = "Wasm";
+        model.field(r,"Version",4,4,str(num(b,4,4,false)),"Версия модуля WebAssembly");
+    } else if r.kind == "DEX" && len(b)>=44 {
+        r.arch = "Dalvik";
+        model.field(r,"file_size",32,4,str(num(b,32,4,false)),"Размер DEX по заголовку");
+        model.field(r,"header_size",36,4,str(num(b,36,4,false)),"Размер заголовка DEX");
+    } else if model.part(b,0,4) == "RIFF" && len(b)>=12 {
+        model.field(r,"ChunkSize",4,4,str(num(b,4,4,false)),"Размер контейнера без первых 8 байт");
+        model.field(r,"Format",8,4,r.kind,"Тип контейнера");
+    }
+    if len(r.fields) == 0 && len(b)>0 {
+        let n = min(16,len(b));
+        model.field(r,"Начало файла",0,n,std.binary.hex(slice(b,0,n)),r.kind);
+    }
+    return r;
+}

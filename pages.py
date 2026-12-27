@@ -1,0 +1,466 @@
+"""File overview, start page, structured readers and byte-by-byte comparison."""
+
+from pathlib import Path
+
+from analysis import address, human
+from app_info import NAME
+from engines import recommended
+from PySide6.QtCore import QSize, Qt, QTimer
+from PySide6.QtWidgets import (
+    QApplication,
+    QGridLayout,
+    QPlainTextEdit,
+    QScrollArea,
+    QSizePolicy,
+    QSplitter,
+    QStackedWidget,
+    QWidget,
+)
+from widgets import (
+    ACCENT,
+    BLUE,
+    DIM,
+    GOLD,
+    HORIZONTAL,
+    EntropyGraph,
+    FilterTable,
+    Table,
+    button,
+    column,
+    combo,
+    identify,
+    label,
+    mono,
+    number,
+    panel,
+    row,
+)
+
+
+def divider():
+    line = panel("rule")
+    line.setFixedWidth(1)
+    return line
+
+
+class Home(QWidget):
+    def __init__(self, host):
+        super().__init__()
+        self.host = host
+        layout = column(self, 5, 7)
+        top = row(gap=6)
+        top.addWidget(button("Открыть…", host.choose_file, "open", "primary", "Ctrl+O", "startOpen"))
+        top.addWidget(button("Папка…", host.project.folder, "open", tip="Ctrl+Shift+O", name="startFolder"))
+        top.addWidget(button("Пример на Sakust", host.open_demo, "file", name="exampleFile"))
+        top.addWidget(label("Один файл для просмотра, два для сравнения, папка для проекта.", "muted"), 1)
+        self.clear = button("Очистить историю", self.clear_recent, style="flat", name="clearRecent")
+        top.addWidget(self.clear)
+        layout.addLayout(top)
+        self.recent = Table(
+            "recentFiles", ["Недавние файлы", "Папка"], [258, 0], colors={0: BLUE, 1: DIM}, sortable=False
+        )
+        self.recent.picked.connect(lambda item: host.open_path(item[2]))
+        layout.addWidget(self.recent, 1)
+        self.no_recent = panel()
+        empty = column(self.no_recent, 7, 8)
+        empty.addStretch()
+        mark = identify(label(), "startLogo", NAME)
+        mark.setPixmap(host.windowIcon().pixmap(QSize(96, 96), host.devicePixelRatioF()))
+        empty.addWidget(mark, 0, Qt.AlignmentFlag.AlignCenter)
+        empty.addWidget(identify(label(NAME), "productName"), 0, Qt.AlignmentFlag.AlignCenter)
+        hint = label(
+            "Откройте файл или пример на Sakust, чтобы посмотреть листинг и граф.", "muted", wrap=True
+        )
+        hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        empty.addWidget(hint)
+        empty.addStretch()
+        layout.addWidget(self.no_recent, 1)
+        actions = Table(
+            "keyHelp", ["Действие", "Клавиши"], [0, 205], colors={1: BLUE}, monospaced=(1,), sortable=False
+        )
+        actions.set_rows(
+            [
+                ("Открыть файл", "Ctrl+O"),
+                ("Найти текст или байты", "Ctrl+F"),
+                ("Перейти к адресу", "Ctrl+G"),
+                ("Имена и закладки", "F2  /  Ctrl+B"),
+                ("Скрыть или вернуть панели", "F11"),
+                ("Все сочетания клавиш", "F1"),
+            ]
+        )
+        actions.setFixedHeight(145)
+        layout.addWidget(actions)
+        self.refresh()
+
+    def clear_recent(self):
+        self.host.put_state("recent", [])
+        self.refresh()
+
+    def refresh(self):
+        paths = self.host.get_state("recent", [])
+        self.recent.set_rows([(Path(path).name, str(Path(path).parent), path) for path in paths])
+        self.recent.setVisible(bool(paths))
+        self.clear.setVisible(bool(paths))
+        self.no_recent.setVisible(not paths)
+
+
+class Overview(QWidget):
+    def __init__(self, host):
+        super().__init__()
+        self.host = host
+        layout = column(self, 4, 3)
+        stats = panel()
+        summary = column(stats, 3, 6)
+        metrics = row(gap=16)
+        self.metrics = []
+        for title in ("Формат", "Архитектура", "Размер", "Энтропия", "Строки"):
+            if self.metrics:
+                metrics.addWidget(divider())
+            item = column(gap=3)
+            item.addWidget(label(title, "micro"))
+            value = label("", "metric", True)
+            value.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+            item.addWidget(value)
+            self.metrics.append(value)
+            metrics.addLayout(item, 1)
+        summary.addLayout(metrics)
+        hash_row = row(gap=12)
+        hash_row.addWidget(label("SHA-256", "micro"))
+        self.digest = identify(label("", selectable=True), "sha256", "SHA-256")
+        self.digest.setFont(mono())
+        self.digest.setMinimumWidth(0)
+        self.digest.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        hash_row.addWidget(self.digest, 1)
+        hash_row.addWidget(button("", self.copy_hash, "copy", "flat", "Копировать SHA-256", "copyHash"))
+        summary.addLayout(hash_row)
+        layout.addWidget(stats)
+        middle = row(gap=4)
+        chart_panel = panel()
+        chart = column(chart_panel, 2, 6)
+        chart_header = row()
+        chart_header.addWidget(label("Энтропия по файлу", "sub"), 1)
+        chart_header.addWidget(label("0 – 8 бит/байт", "micro"))
+        chart.addLayout(chart_header)
+        self.graph = EntropyGraph()
+        self.graph.setMinimumHeight(28)
+        self.graph.jumped.connect(host.navigate)
+        chart.addWidget(self.graph, 1)
+        scale = row()
+        scale.addWidget(label("0x0", "micro"))
+        scale.addStretch()
+        self.end = label("", "micro")
+        scale.addWidget(self.end)
+        chart.addLayout(scale)
+        middle.addWidget(chart_panel, 5)
+        data_panel = panel()
+        data = column(data_panel, 2, 6)
+        data.addWidget(label("Свойства", "sub"))
+        self.properties = QScrollArea()
+        self.properties.setWidgetResizable(True)
+        self.properties.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        data.addWidget(self.properties, 1)
+        middle.addWidget(data_panel, 4)
+        layout.addLayout(middle, 2)
+        self.warnings = label("", "warn", True, True)
+        layout.addWidget(self.warnings)
+        section_head = row(gap=8)
+        self.title = label("", "sub")
+        section_head.addWidget(self.title, 1)
+        self.module = button("Декомпилировать", self.external, "play", "tinted", name="quickModule")
+        self.bytecode = button("Методы .NET", lambda: host.go("clr"), "symbols", name="quickDotnet")
+        self.archive = button("Открыть архив", lambda: host.go("archive"), "archive", name="quickArchive")
+        self.entry = button(
+            "Точка входа", lambda: host.navigate(host.report["start"], "code"), "code", name="quickEntry"
+        )
+        self.bytes_button = button("Байты", lambda: host.navigate(0), "hex", name="quickHex")
+        for b in (self.module, self.bytecode, self.archive, self.entry, self.bytes_button):
+            section_head.addWidget(b)
+        layout.addLayout(section_head)
+        self.stack = QStackedWidget()
+        self.sections = Table(
+            "sections",
+            ["Секция", "Смещение", "Размер", "Адрес VA", "Атрибуты"],
+            [0, 104, 93, 119, 99],
+            {1: address, 2: human, 3: address},
+            {0: ACCENT, 1: BLUE, 3: BLUE, 4: DIM},
+            (1, 3, 4),
+        )
+        self.sections.picked.connect(lambda item: host.navigate(item[1], "hex", item[2]))
+        self.sections.extra_actions = [
+            ("Показать байты", lambda item: host.navigate(item[1], "hex", item[2])),
+            ("Дизассемблировать", lambda item: host.navigate(item[1], "code")),
+            ("Добавить закладку", lambda item: host.bookmark_at(item[1])),
+        ]
+        self.preview = QPlainTextEdit()
+        self.preview.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)
+        self.preview.setFont(mono(10))
+        self.preview.setReadOnly(True)
+        self.stack.addWidget(self.sections)
+        self.stack.addWidget(self.preview)
+        layout.addWidget(self.stack, 3)
+
+    def copy_hash(self):
+        QApplication.clipboard().setText(self.digest.text())
+        self.host.status("SHA-256 скопирован")
+
+    def update_module(self):
+        matches = recommended(self.host.paths, self.host.report.get("format", ""))
+        self.engine = matches[0] if matches else ""
+        self.module.setVisible(bool(self.engine))
+        verb = "Декомпиляция" if self.engine in ("Ghidra", "JADX", "ILSpy") else "Анализ"
+        self.module.setText(f"{verb} · {self.engine}")
+
+    def external(self):
+        self.host.go("modules")
+        self.host.modules.choose(self.engine, run=self.engine not in self.host.modules.results)
+
+    def load(self, report):
+        entropy = ("≈ " if report["sampled"] else "") + f"{report['entropy']:.3f}"
+        values = (
+            report["format"],
+            report["arch"] or "—",
+            human(report["size"]),
+            entropy,
+            number(len(report["strings"])),
+        )
+        for view, value in zip(self.metrics, values):
+            view.setText(value)
+            view.setToolTip(value)
+        self.metrics[2].setToolTip(f"{number(report['size'])} Б")
+        self.metrics[3].setToolTip("Оценка по выборке" if report["sampled"] else "По всем байтам файла")
+        self.digest.setText(report["sha256"])
+        self.graph.set_report(report)
+        self.end.setText(address(report["size"] - 1))
+        items = {}
+        if report["base"] >= 0:
+            items["База"] = address(report["base"])
+        if report["entry"] >= 0:
+            items["Точка входа"] = address(report["entry"])
+        if report["bits"]:
+            items["Разрядность"] = f"{report['bits']} бит · {report['endian'].lower()} endian"
+        if report.get("functions"):
+            items["Функции"] = number(len(report["functions"]))
+        if report["symbols"]:
+            items["Символы"] = number(len(report["symbols"]))
+        items.update(report["meta"])
+        if not items:
+            items = {
+                "Размер в байтах": number(report["size"]),
+                "Начало файла": self.host.hex.model.read(0, 8).hex(" ").upper() or "—",
+            }
+        properties = QWidget()
+        grid = QGridLayout(properties)
+        grid.setContentsMargins(0, 2, 8, 2)
+        grid.setHorizontalSpacing(6)
+        grid.setVerticalSpacing(2)
+        for index, (key, value) in enumerate(items.items()):
+            cell = label(value, selectable=True, wrap=True)
+            cell.setToolTip(str(value))
+            cell.setMinimumWidth(0)
+            cell.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+            grid.addWidget(label(key, "muted"), index, 0, Qt.AlignmentFlag.AlignTop)
+            grid.addWidget(cell, index, 1)
+        grid.setColumnStretch(1, 1)
+        grid.setRowStretch(len(items), 1)
+        self.properties.setWidget(properties)
+        self.warnings.setText("  ".join(report["warnings"]))
+        self.warnings.setMaximumHeight(38)
+        self.warnings.setToolTip(self.warnings.text())
+        self.warnings.setVisible(bool(report["warnings"]))
+        self.update_module()
+        self.entry.setVisible(report["start"] >= 0)
+        self.bytecode.setVisible(bool(report["methods"]))
+        self.archive.setVisible(bool(report["members"]))
+        self.bytes_button.setVisible(bool(report["size"]))
+        self.sections.set_rows(report["sections"])
+        self.stack.setCurrentIndex(0 if report["sections"] else 1)
+        self.preview.clear()
+        if report["sections"]:
+            self.title.setText("Секции  ·  " + number(len(report["sections"])))
+            return
+        if not report["size"]:
+            self.title.setText("Пустой файл")
+            return
+        if report["members"]:
+            self.title.setText("Содержимое архива")
+            self.preview.setPlainText(
+                "\n".join(f"{human(item[3]):>14}    {item[0]}" for item in report["members"][:300])
+            )
+        elif report["format"] == "Текст UTF-8":
+            self.title.setText("Начало текста")
+            self.preview.setPlainText(self.host.hex.model.read(0, 65536).decode("utf8", "replace"))
+        else:
+            self.title.setText("Начало файла")
+            data = self.host.hex.model.read(0, 512)
+            lines = []
+            for pos in range(0, len(data), 16):
+                block = data[pos : pos + 16]
+                chars = "".join(chr(b) if 32 <= b < 127 else "·" for b in block)
+                lines.append(f"{pos:08X}   {block.hex(' ').upper():<47}   {chars}")
+            self.preview.setPlainText("\n".join(lines))
+
+
+class Managed(QWidget):
+    def __init__(self, host):
+        super().__init__()
+        self.host = host
+        self.search_table = Table(
+            "methods", ["Метод", "Смещение"], [0, 116], {1: address}, {0: ACCENT, 1: BLUE}, (1,)
+        )
+        self.methods = FilterTable(self.search_table, "Класс или метод .NET")
+        self.search = self.methods.search
+        self.instructions = Table(
+            "cil",
+            ["Смещение", "Байты", "CIL", "Операнд"],
+            [114, 134, 130, 0],
+            {0: address},
+            {0: BLUE, 1: DIM, 2: ACCENT, 3: GOLD},
+            range(4),
+            False,
+        )
+        self.instructions.picked.connect(lambda item: host.navigate(item[0]))
+        self.instructions.selected.connect(lambda item: host.cursor_at(item[0]))
+        self.search_table.picked.connect(self.load_method)
+        self.search_table.extra_actions = [
+            ("Открыть CIL", self.load_method),
+            ("Показать байты", lambda item: host.navigate(item[1])),
+        ]
+        self.timer = QTimer(self, singleShot=True, interval=180)
+        self.timer.timeout.connect(self.show_current)
+        self.search_table.selected.connect(lambda item: self.timer.start())
+        layout = column(self)
+        self.title = label("", "muted", True, True)
+        layout.addWidget(self.title)
+        splitter = QSplitter(HORIZONTAL)
+        splitter.setHandleWidth(9)
+        splitter.addWidget(self.methods)
+        splitter.addWidget(self.instructions)
+        splitter.setSizes([350, 610])
+        layout.addWidget(splitter, 1)
+
+    def load(self, rows):
+        self.timer.stop()
+        self.methods.set_rows(rows)
+        self.instructions.set_rows([])
+        self.title.setText("Выберите метод, чтобы прочитать инструкции CIL.")
+
+    def show_current(self):
+        if not self.isVisible():
+            return
+        if self.search_table.current():
+            self.load_method(self.search_table.current())
+        elif self.search_table.grid.order:
+            self.search_table.selectRow(0)
+
+    def load_method(self, item):
+        self.timer.stop()
+        self.title.setText(f"{item[0]}    ·    {address(item[2])}    ·    MethodDef #{item[3]}")
+        self.host.cursor_at(item[1])
+        self.instructions.set_rows([])
+        self.host.run("cil", "Чтение инструкций CIL", self.instructions.set_rows, offset=item[1])
+
+
+class Differences(QWidget):
+    def __init__(self, host):
+        super().__init__()
+        self.host = host
+        self.data = None
+        self.other = None
+        layout = column(self)
+        top = row()
+        self.title = label("Сравнение по одинаковым смещениям", "sub", selectable=True, wrap=True)
+        top.addWidget(self.title, 1)
+        self.view = combo(["Байты", "Строки"], "diffMode", "Способ сравнения")
+        self.view.setFixedWidth(108)
+        top.addWidget(self.view)
+        top.addWidget(
+            button("Выбрать второй файл…", host.compare_dialog, "diff", "tinted", name="pickSecond")
+        )
+        layout.addLayout(top)
+        self.message = label("", "muted", True, True)
+        layout.addWidget(self.message)
+        table = Table(
+            "differences",
+            ["Смещение", "Длина", "Первый файл · HEX", "Второй файл · HEX"],
+            [124, 103, 0, 0],
+            {0: address, 1: number},
+            {0: BLUE, 2: GOLD, 3: ACCENT},
+            (0, 2, 3),
+        )
+        table.picked.connect(self.jump)
+        self.listing = FilterTable(table, "Найти смещение или байты в показанных фрагментах")
+        self.text_rows = FilterTable(
+            Table(
+                "lineDifferences",
+                ["Было", "Стало", "Изменение", "Первый файл", "Второй файл"],
+                [64, 64, 107, 0, 0],
+                {i: lambda value: str(value) if value >= 0 else "—" for i in (0, 1)},
+                {0: DIM, 1: BLUE, 2: ACCENT},
+                (0, 1, 3, 4),
+            ),
+            "Найти строку, текст или вид изменения",
+        )
+        self.text_rows.table.picked.connect(self.jump_text)
+        self.text_rows.table.extra_actions = [
+            ("Копировать исходную строку", lambda r: QApplication.clipboard().setText(r[3])),
+            ("Копировать новую строку", lambda r: QApplication.clipboard().setText(r[4])),
+        ]
+        self.stack = QStackedWidget()
+        self.stack.addWidget(self.listing)
+        self.stack.addWidget(self.text_rows)
+        self.view.currentIndexChanged.connect(self.show_mode)
+        layout.addWidget(self.stack, 1)
+        self.clear()
+
+    def show_mode(self):
+        index = self.view.currentIndex()
+        self.stack.setCurrentIndex(index)
+        self.search = self.stack.currentWidget().search
+        self.message.setText(self.data["text"]["summary"] if index else self.byte_summary)
+
+    def jump_text(self, item):
+        if item[5] < 0:
+            self.host.status("Добавленная строка есть только во втором файле")
+        else:
+            self.host.navigate(item[5], "hex", max(1, item[6]))
+
+    def clear(self):
+        self.data = self.other = None
+        self.title.setText("Сравнение по одинаковым смещениям")
+        self.byte_summary = "Выберите второй файл или перетащите два файла в окно."
+        self.view.setCurrentIndex(0)
+        self.view.hide()
+        self.text_rows.set_rows([])
+        self.listing.set_rows([])
+        self.show_mode()
+
+    def compare(self, second):
+        second = Path(second).absolute()
+
+        def loaded(result):
+            self.data = result
+            self.other = second
+            self.title.setText(f"{self.host.display_name}   ↔   {second.name}")
+            self.title.setToolTip(str(second))
+            count, changed = result["count"], result["changed"]
+            if changed:
+                text = f"Отличающихся байтов {number(changed)}  ·  Диапазонов {number(count)}  ·  До 16 байт в каждой ячейке."
+                if count > len(result["regions"]):
+                    text += " Показаны первые 15 000 диапазонов."
+            else:
+                text = "Содержимое файлов совпадает побайтно."
+            self.byte_summary = text
+            self.listing.set_rows(result["regions"])
+            self.text_rows.set_rows(result.get("text", {}).get("rows", []))
+            self.view.setVisible("text" in result)
+            self.view.setCurrentIndex(int("text" in result))
+            self.show_mode()
+            self.host.go("diff")
+
+        self.host.run("compare", "Сравнение файлов", loaded, other=second)
+
+    def jump(self, item):
+        if item[0] >= self.host.report["size"]:
+            self.host.status("Этот диапазон есть только во втором файле.")
+        else:
+            self.host.navigate(item[0], "hex", item[1])

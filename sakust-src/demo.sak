@@ -1,0 +1,8 @@
+// An ordinary, harmless program included as a read-only sample in the GUI.
+// It prints a histogram of words in its arguments when compiled and run separately.
+func main() {
+    var counts: Map<String, Int> = {};
+    let text = if arg_count() > 0 { arg_at(0) } else { "saka studio • Пример программы на Sakust • saka" };
+    for word in words(text) { counts[word] = get_or(counts, word, 0) + 1; }
+    for key, value in counts { print(f"{key} = {value}"); }
+}

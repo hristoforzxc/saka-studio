@@ -1,0 +1,53 @@
+// Standalone, read-only Windows command line using the same Sakust modules as the DLL.
+import std.result;
+import std.binary;
+import neoncore;
+
+func usage() -> Int {
+    eprint("SakaCLI inspect FILE");
+    eprint("SakaCLI compare FILE OTHER");
+    eprint("SakaCLI find FILE HEX [START] [--back]");
+    eprint("SakaCLI text FILE UTF8 [START] [--back]");
+    eprint("HEX = 4D5A, START = decimal file offset. Search wraps once. Output = JSON.");
+    return 2;
+}
+
+func display(result: std.result.Result<String,String>) -> Int {
+    match result {
+        Ok(value) { print(value); return 0; }
+        Err(reason) { eprint(reason); return 1; }
+    }
+}
+
+func main() -> Int {
+    let n = arg_count();
+    if n == 1 && arg_at(0) == "--help" { usage(); return 0; }
+    if n < 2 { return usage(); }
+    let op = arg_at(0);
+    let path = arg_at(1);
+    if op == "inspect" && n == 2 { return display(neoncore.inspect(path,true)); }
+    if op == "compare" && n == 3 { return display(neoncore.compare(path,arg_at(2))); }
+    if (op != "find" && op != "text") || n < 3 || n > 5 { return usage(); }
+    let reverse = n >= 4 && arg_at(n-1) == "--back";
+    if n == 5 && !reverse { return usage(); }
+    var start = if reverse { 9223372036854775807 } else { 0 };
+    if n == 5 || (n == 4 && !reverse) {
+        let pos = try_parse_int(arg_at(3));
+        if !pos.ok || pos.value < 0 { return usage(); }
+        start = pos.value;
+    }
+    var key = encode_utf8(arg_at(2));
+    if op == "find" {
+        let parsed = std.binary.try_unhex(arg_at(2));
+        if !parsed.ok { eprint("Укажите HEX без пробелов, например 4D5A."); return 2; }
+        key = parsed.value;
+    }
+    if len(key) == 0 { return usage(); }
+    match neoncore.locate(path,key,start,reverse) {
+        Err(reason) { eprint(reason); return 1; }
+        Ok(pos) {
+            print("{\"offset\":" + str(pos) + ",\"length\":" + str(len(key)) + "}");
+            return 0;
+        }
+    }
+}

@@ -1,0 +1,114 @@
+"""One cancellable subprocess per operation. Nothing in the GUI parses native objects."""
+
+import json
+import sys
+import tempfile
+from pathlib import Path
+
+from PySide6.QtCore import QObject, QProcess, QTimer, Signal
+
+
+class Job(QObject):
+    activity = Signal(str)
+    failed = Signal(str)
+    cancelled = Signal()
+    progress = Signal(str)
+
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.process = None
+        self.directory = None
+        self.callback = None
+        self.timeout = QTimer(self, singleShot=True)
+        self.timeout.timeout.connect(self.expired)
+        self.poll = QTimer(self, interval=350)
+        self.poll.timeout.connect(self.progress_text)
+
+    def progress_text(self):
+        if self.directory is None:
+            return
+        try:
+            raw = (Path(self.directory.name) / "progress.txt").read_text(encoding="ascii")
+            if raw.endswith("\n"):
+                count, size = map(int, raw.split())
+                from analysis import human
+
+                self.progress.emit(f"{self.label}  ·  {count}  ·  {human(size)}")
+        except (ValueError, OSError):
+            return
+
+    def start(self, label, request, callback, seconds=180):
+        self.stop(quiet=True)
+        folder = tempfile.TemporaryDirectory(prefix="SakaStudio-", ignore_cleanup_errors=True)
+        self.directory = folder
+        name = "discover.json" if request["mode"] == "discover" else "request.json"
+        if request["mode"] in ("project_scan", "project_search"):
+            name = "project.json"
+            self.label = label
+            self.poll.start()
+        spec = Path(folder.name) / name
+        spec.write_text(json.dumps(request, default=str), encoding="ascii")
+        args = ["--worker", str(spec)]
+        if not getattr(sys, "frozen", False):
+            args[:0] = ["-X", "utf8", str(Path(__file__).with_name("main.py"))]
+        self.callback = callback
+        process = QProcess(self)
+        self.process = process
+        process.setWorkingDirectory(folder.name)
+        process.setProcessChannelMode(QProcess.ProcessChannelMode.MergedChannels)
+        process.errorOccurred.connect(self.process_error)
+        process.finished.connect(self.complete)
+        self.activity.emit(label)
+        self.timeout.start(seconds * 1000)
+        process.start(sys.executable, args)
+
+    def expired(self):
+        self.stop(quiet=True)
+        self.failed.emit("Превышено время ожидания. Операция остановлена.")
+
+    def process_error(self, error):
+        if self.sender() == self.process and error == QProcess.ProcessError.FailedToStart:
+            message = self.process.errorString()
+            self.cleanup()
+            self.failed.emit("Не удалось запустить обработчик. " + message)
+
+    def complete(self, status, exit_status):
+        if self.sender() != self.process:
+            return
+        callback = self.callback
+        try:
+            result = Path(self.directory.name) / "result.json"
+            if status or exit_status != QProcess.ExitStatus.NormalExit or not result.is_file():
+                details = bytes(self.process.readAllStandardOutput())[-1500:].decode("utf-8", "replace")
+                raise ValueError(f"Обработчик завершился с кодом 0x{status & 0xFFFFFFFF:08X}.\n{details}")
+            payload = json.loads(result.read_bytes())
+        except (OSError, ValueError) as exc:
+            payload = {"error": str(exc)}
+        self.cleanup()
+        if "error" in payload:
+            self.failed.emit(payload["error"])
+        else:
+            callback(payload["value"])
+
+    def stop(self, quiet=False):
+        if self.process is None:
+            return
+        proc, self.process = self.process, None
+        if proc.state() != QProcess.ProcessState.NotRunning:
+            proc.kill()
+            proc.waitForFinished(2500)
+        proc.deleteLater()
+        self.cleanup()
+        if not quiet:
+            self.cancelled.emit()
+
+    def cleanup(self):
+        self.poll.stop()
+        self.timeout.stop()
+        if self.process is not None:
+            self.process.deleteLater()
+        self.process = self.callback = None
+        if self.directory is not None:
+            self.directory.cleanup()
+            self.directory = None
+        self.activity.emit("")
