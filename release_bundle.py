@@ -64,8 +64,13 @@ def source_archive(target: Path, commit: str) -> None:
 
 
 def gui_test(command: list[str], report: Path) -> dict:
-    subprocess.run([*command, "--self-test", report], timeout=300, check=True)
+    process = subprocess.run([*command, "--self-test", report], timeout=300, check=False)
+    if not report.is_file():
+        raise RuntimeError(f"No GUI report for {command[0]} (exit {process.returncode})")
     result = json.loads(report.read_bytes())
+    if process.returncode or not result.get("ok"):
+        print(f"GUI self-test failed: {result}", flush=True)
+        process.check_returncode()
     require(result["ok"] is True and len(result["checks"]) >= 80, "Incomplete GUI checks")
     print(f"Passed {len(result['checks'])} GUI checks")
     return result

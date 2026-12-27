@@ -68,17 +68,20 @@ def exercise_dialogs():
     def enter_name(dialog):
         # selectFile() can leave an already focused editor empty on Windows.
         # Enter the actual name and let the asynchronous directory model settle.
-        dialog.setDirectory(str(target.parent))
+        if Path(dialog.directory().absolutePath()).resolve() != target.parent:
+            dialog.setDirectory(str(target.parent))
         editor = dialog.findChild(QLineEdit, "fileNameEdit")
         check.assertIsNotNone(editor)
-        editor.setText(target.name)
+        if editor.text() != target.name:
+            editor.setText(target.name)
         if [Path(value).resolve() for value in dialog.selectedFiles()] == [target]:
             dialog.accept()
 
     def save(dialog):
         check.assertEqual(dialog.acceptMode(), QFileDialog.AcceptMode.AcceptSave)
         check.assertEqual(dialog.nameFilters(), [LOCAL_FILTER, PORTABLE_FILTER])
-        dialog.selectNameFilter(PORTABLE_FILTER)
+        if dialog.selectedNameFilter() != PORTABLE_FILTER:
+            dialog.selectNameFilter(PORTABLE_FILTER)
         enter_name(dialog)
 
     def reopen(dialog):
@@ -91,8 +94,10 @@ def exercise_dialogs():
 
     def choose(dialog):
         check.assertEqual(dialog.fileMode(), mode.Directory)
-        dialog.setDirectory(str(moved))
-        dialog.accept()
+        if Path(dialog.directory().absolutePath()).resolve() != moved:
+            dialog.setDirectory(str(moved))
+        if [Path(value).resolve() for value in dialog.selectedFiles()] == [moved]:
+            dialog.accept()
 
     def click(button, *actions):
         pending = list(actions)
@@ -162,11 +167,11 @@ def exercise_dialogs():
 
 class SnapshotDialogTest(unittest.TestCase):
     def test_save_cancel_then_relocate(self):
-        with tempfile.TemporaryDirectory(prefix="SakaDialogs-") as temp:
+        with tempfile.TemporaryDirectory(prefix="SakaDialogs-", dir=os.environ.get("RUNNER_TEMP")) as temp:
             env = dict.fromkeys(("HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "XDG_CONFIG_HOME"), temp)
             result = subprocess.run(
                 [sys.executable, "-X", "utf8", str(Path(__file__).resolve()), "--dialogs"],
-                cwd=temp,
+                cwd=Path(temp).resolve(),
                 env={**os.environ, **env, "PYTHONPATH": str(ROOT), "QT_QPA_PLATFORM": "offscreen"},
                 timeout=45,
                 check=False,

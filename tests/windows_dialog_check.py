@@ -16,7 +16,11 @@ def respond(owner, steps):
     # Qt can create the common dialog on a different thread. Never send global input.
     user = ct.WinDLL("user32", use_last_error=True)
     user.GetWindow.restype = user.GetParent.restype = wt.HWND
-    gw_enabledpopup, wm_command, ok, cancel = 6, 0x0111, 1, 2
+    user.GetDlgItem.restype = wt.HWND
+    user.SendMessageW.argtypes = (wt.HWND, wt.UINT, wt.WPARAM, wt.LPARAM)
+    user.SendMessageW.restype = wt.LPARAM
+    gw_enabledpopup, bm_click, ok, cancel = 6, 0x00F5, 1, 2
+    next_control, set_selection, replace_selection = 0x0028, 0x00B1, 0x00C2
 
     def own(hwnd):
         pid = wt.DWORD()
@@ -53,15 +57,30 @@ def respond(owner, steps):
                 continue
             if text(dialog, cls=True) != "#32770" or text(dialog) != title:
                 continue
+            command = cancel if path is None else ok
+            button = user.GetDlgItem(wt.HWND(dialog), command)
+            if not button or not own(button) or not user.IsWindowVisible(wt.HWND(button)):
+                continue
             if path is not None:
                 field = file_field(dialog)
                 if not field or not own(field):
                     continue
-                if not user.SetWindowTextW(wt.HWND(field), str(path)) or text(field) != str(path):
-                    raise RuntimeError(f"Could not enter the path in {title!r}")
-            print(f"Found {title!r} in this process", flush=True)
-            command = cancel if path is None else ok
-            if not own(dialog) or not user.PostMessageW(wt.HWND(dialog), wm_command, command, 0):
+                # Let the shell populate the default name before editing the selection.
+                time.sleep(0.35)
+                if field != file_field(dialog) or not own(field):
+                    continue
+                user.SendMessageW(dialog, next_control, field, 1)
+                user.SendMessageW(field, set_selection, 0, -1)
+                value = ct.create_unicode_buffer(str(path))
+                user.SendMessageW(field, replace_selection, 1, ct.addressof(value))
+                time.sleep(0.25)
+                if text(field) != str(path):
+                    print(f"Waiting for {path!s}, current value {text(field)!r}", flush=True)
+                    continue
+            if not user.IsWindowEnabled(wt.HWND(button)):
+                continue
+            print(f"Found {title!r} in this process, clicking {text(button)!r}", flush=True)
+            if not own(button) or not user.PostMessageW(wt.HWND(button), bm_click, 0, 0):
                 raise RuntimeError(f"Could not confirm {title!r}")
             break
         else:
@@ -116,6 +135,7 @@ def exercise():
             check.assertFalse(window.notice.isVisible(), window.error.text())
 
         click(view.save_btn, ("Сохранить снимок проекта", target))
+        print(f"{window.status_label.text()}, expected {target}, contents {list(folder.iterdir())}", flush=True)
         saved = read_project(target)
         check.assertTrue(saved["portable"])
         check.assertEqual(saved["paths"], ["."])
@@ -149,10 +169,10 @@ if __name__ == "__main__":
         exercise()
     else:
         # A modal dialog blocks the GUI thread. Enforce a deadline outside that process.
-        with tempfile.TemporaryDirectory(prefix="SakaNative-") as temp:
+        with tempfile.TemporaryDirectory(prefix="SakaNative-", dir=os.environ["RUNNER_TEMP"]) as temp:
             subprocess.run(
                 [sys.executable, "-X", "utf8", str(script), "--child"],
-                cwd=temp,
+                cwd=Path(temp).resolve(),
                 env={**os.environ, "QT_QPA_PLATFORM": "windows", "PYTHONPATH": str(script.parents[1])},
                 timeout=90,
                 check=True,
