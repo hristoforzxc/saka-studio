@@ -141,6 +141,7 @@ class ProjectView(QWidget):
             "Фильтр по пути, формату или SHA-256",
             [self.by_kind, self.by_copy, self.pair_btn],
         )
+        self.inventory.table.grid.extra_search_text = lambda r: r[-1] + " " + r[-1].replace("\\", "/")
         self.inventory.table.picked.connect(lambda r: self.open_file(r[-1]))
         self.inventory.table.extra_actions = [
             ("Открыть файл", lambda r: self.open_file(r[-1])),
@@ -262,6 +263,12 @@ class ProjectView(QWidget):
         self.host.go("project")
 
         def ready(result):
+            if self.paths and not result["files"] and (result["errors"] or result["truncated"]):
+                errors = result["errors"] or ["Обход источников остановлен по достижении лимита."]
+                self.log.set_rows([(s,) for s in self.issues + errors])
+                self.tabs.setCurrentWidget(self.log)
+                self.notice("Не удалось обновить проект. Предыдущий список сохранён.")
+                return
             before = self.files if compare else None
             baseline = self.partial
             self.set_data(
@@ -460,7 +467,8 @@ class ProjectView(QWidget):
             self.open_file(rows[0][-1], compare_with=other)
 
     def show_changes(self, old, caption, incomplete=False):
-        diff = changes(old, self.files)
+        partial = self.partial or incomplete
+        diff = changes(old, self.files, infer_renames=not partial)
         rows = []
         for item in diff:
             status = item["status"]
@@ -481,6 +489,8 @@ class ProjectView(QWidget):
                 )
             )
         self.delta.set_rows(rows)
+        if partial:
+            caption = f"Неполное сравнение   ·   {caption}"
         self.delta_label.setText(
             f"{caption}   →   текущий список   ·   изменений {number(len(rows))}   ·   без изменений {number(len(diff) - len(rows))}"
         )

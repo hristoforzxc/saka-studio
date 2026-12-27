@@ -133,17 +133,18 @@ def _delta(status, old, new):
     }
 
 
-def changes(old_files, new_files) -> list[dict]:
-    """Match by path first. Infer a move only when there is exactly one candidate on each side."""
+def changes(old_files, new_files, *, infer_renames=True) -> list[dict]:
+    """Match by path. Only complete inventories can establish unique move candidates."""
     old = {os.path.normcase(row["path"]): row for row in old_files}
     new = {os.path.normcase(row["path"]): row for row in new_files}
     missing, added = defaultdict(list), defaultdict(list)
-    for key, row in old.items():
-        if key not in new:
-            missing[_fingerprint(row)].append(key)
-    for key, row in new.items():
-        if key not in old:
-            added[_fingerprint(row)].append(key)
+    if infer_renames:
+        for key, row in old.items():
+            if key not in new:
+                missing[_fingerprint(row)].append(key)
+        for key, row in new.items():
+            if key not in old:
+                added[_fingerprint(row)].append(key)
 
     result = []
     for key, after in new.items():
@@ -156,7 +157,7 @@ def changes(old_files, new_files) -> list[dict]:
                 status = "renamed"
             else:
                 status = "unchanged"
-        elif len(missing[fingerprint]) == len(added[fingerprint]) == 1:
+        elif infer_renames and len(missing[fingerprint]) == len(added[fingerprint]) == 1:
             before = old.pop(missing[fingerprint][0])
             status = "renamed"
         else:

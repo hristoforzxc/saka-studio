@@ -1,18 +1,15 @@
 """Windows product information used by both build scripts."""
 
-from datetime import date
-
 from PyInstaller.utils.win32 import icon, versioninfo as vi
 
-from app_info import ICON, NAME
+from app_info import ICON, NAME, VERSION
 
 
 def product_info(stem, description=NAME):
-    built = date.today()
-    version = (built.year, built.month, built.day, 0)
+    version = VERSION
     fields = [
         vi.StringStruct("FileVersion", ".".join(map(str, version))),
-        vi.StringStruct("ProductVersion", built.isoformat()),
+        vi.StringStruct("ProductVersion", ".".join(map(str, version))),
         vi.StringStruct("ProductName", NAME),
         vi.StringStruct("FileDescription", description),
         vi.StringStruct("InternalName", stem),

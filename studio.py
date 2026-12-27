@@ -15,6 +15,7 @@ from codeview import CodePage
 from workbench import Workbench, PAGES, GENERAL, DEMO
 from jobs import Job
 from project_view import ProjectView
+from folder_view import FolderView
 from data_view import DataView
 from pages import Differences, Home, Managed, Overview
 from PySide6.QtCore import QFile, QSettings, QStandardPaths, QTimer
@@ -119,9 +120,11 @@ class Studio(Workbench, QMainWindow):
 
     def build_pages(self):
         self.project = ProjectView(self)
+        self.folders = FolderView(self)
         self.data_view = DataView(self)
         self.data_view.mode.currentIndexChanged.connect(self.navigator.update_text_index)
         self.data_view.encoding.currentIndexChanged.connect(self.navigator.update_text_index)
+        self.data_view.table_options_changed.connect(self.navigator.update_text_index)
         self.home = Home(self)
         self.overview = Overview(self)
         self.hex = HexPage(self)
@@ -252,6 +255,7 @@ class Studio(Workbench, QMainWindow):
                 )
                 and table.objectName() != "keyHelp"
                 and not self.project.isAncestorOf(table)
+                and not self.folders.isAncestorOf(table)
             ):
                 table.saveRequested.connect(self.export_csv)
 
@@ -461,6 +465,7 @@ class Studio(Workbench, QMainWindow):
         hints = {
             "home": "Ctrl+O   Открыть файл",
             "project": "Ctrl+Shift+O   Папка    ·    Ctrl+Shift+F   Поиск по проекту    ·    F5   Обновить",
+            "folders": "Ctrl+F   Фильтр    ·    Enter   Открыть файлы    ·    F5   Повторить    ·    Ctrl+S   Экспорт",
             "data_view": "Ctrl+F   Фильтр    ·    Enter   Показать байты строки или значения",
             "overview": "Щелчок по графику открывает байты в выбранной области",
             "hex": "Shift + стрелки   Выделить    ·    Ctrl+C   Скопировать    ·    Ctrl+G   К адресу",
@@ -478,8 +483,9 @@ class Studio(Workbench, QMainWindow):
             "modules": "Результаты доступны в списке модулей",
         }
         self.status(hints[page])
-        self.save_action.setEnabled(page == "project" or bool(self.report))
-        self.save_action.setText("Сохранить снимок…" if page == "project" else "Сохранить отчёт HTML…")
+        save_titles = {"project": "Сохранить снимок…", "folders": "Сохранить сравнение папок…"}
+        self.save_action.setEnabled(page in save_titles or bool(self.report))
+        self.save_action.setText(save_titles.get(page, "Сохранить отчёт HTML…"))
         self.save_action.setToolTip(self.save_action.text() + "  ·  Ctrl+S")
         if page == "hex" and self.outputs.currentIndex() == 0:
             self.outputs.setCurrentIndex(1 if self.outputs.refs.grid.rows else 2)
@@ -552,7 +558,7 @@ class Studio(Workbench, QMainWindow):
 
     def focus_search(self):
         page = self.pages[self.current]
-        if self.current in ("project", "data_view"):
+        if self.current in ("project", "folders", "data_view"):
             page.focus_filter()
             return
         if self.current == "code":
@@ -594,7 +600,10 @@ class Studio(Workbench, QMainWindow):
         self.open_files(files)
 
     def open_files(self, files):
-        if len(files) == 1 and Path(files[0]).suffix.lower() == ".saka" and not Path(files[0]).is_dir():
+        if self.current == "folders" and len(files) == 2 and all(Path(p).is_dir() for p in files):
+            self.folders.set_paths(*files)
+            self.folders.compare()
+        elif len(files) == 1 and Path(files[0]).suffix.lower() == ".saka" and not Path(files[0]).is_dir():
             self.project.load_snapshot(files[0])
         elif len(files) > 2 or any(Path(p).is_dir() for p in files):
             self.project.scan([*self.project.paths, *files] if self.current == "project" else files)
@@ -621,6 +630,7 @@ class Studio(Workbench, QMainWindow):
         position=None,
         length=1,
         expected_hash=None,
+        expected_other_hash=None,
     ):
         path = Path(filename).absolute()
         if not path.is_file():
@@ -630,9 +640,11 @@ class Studio(Workbench, QMainWindow):
 
         def loaded(report):
             if expected_hash and report["sha256"] != expected_hash:
-                self.alert("Файл изменился после поиска. Обновите проект и повторите поиск.")
+                self.alert("Файл изменился. Обновите список и повторите операцию.")
                 return
-            from_project = self.current == "project"
+            origin = self.current if self.current in ("project", "folders") else None
+            if page and self.back_stack and self.back_stack[-1][0] in ("project", "folders"):
+                origin = origin or self.back_stack[-1][0]
             if parents is None:
                 self.release_scratch()
                 if path != DEMO:
@@ -647,8 +659,8 @@ class Studio(Workbench, QMainWindow):
             self.position = 0
             self.back_stack.clear()
             self.forward_stack.clear()
-            if from_project:
-                self.back_stack.append(("project", 0))
+            if origin:
+                self.back_stack.append((origin, 0))
             self.outputs.load()
             self.band.load(report)
             self.hex.load(path, report)
@@ -701,17 +713,20 @@ class Studio(Workbench, QMainWindow):
             if report["warnings"] and initial != "overview":
                 self.status("Предупреждения разбора доступны в обзоре и журнале")
             if compare_with:
-                self.diff.compare(compare_with)
+                self.diff.compare(compare_with, expected_other_hash)
 
         self.clr.timer.stop()
         self.job.start("Анализ файла", {"file": path, "mode": "analyze"}, loaded, 600)
 
     def reload(self):
-        if self.current == "project":
+        if self.current == "folders":
+            self.folders.compare()
+        elif self.current == "project":
             self.project.refresh()
         elif self.path:
             self.open_path(
                 self.path,
+                compare_with=self.diff.other if self.current == "diff" else None,
                 display_name=self.display_name,
                 parents=self.parents,
                 page=self.current,
@@ -726,6 +741,7 @@ class Studio(Workbench, QMainWindow):
             self.scratch = None
 
     def clear_document(self):
+        to_folders = self.current == "folders" or any(p == "folders" for p, _ in self.back_stack)
         self.job.stop(quiet=True)
         self.path = None
         self.display_name = ""
@@ -751,7 +767,7 @@ class Studio(Workbench, QMainWindow):
         self.overview.preview.clear()
         self.modules.refresh(reset=True)
         self.enable_pages()
-        self.switch("project" if self.project.paths else "home")
+        self.switch("folders" if to_folders else "project" if self.project.paths else "home")
         self.release_scratch()
 
     def compare_dialog(self):
@@ -960,7 +976,9 @@ class Studio(Workbench, QMainWindow):
             menu.addAction("Текст выбранного результата…", self.modules.save)
 
     def save_current(self):
-        if self.current == "project":
+        if self.current == "folders":
+            self.folders.export()
+        elif self.current == "project":
             self.project.save_dialog()
         else:
             self.export_report()

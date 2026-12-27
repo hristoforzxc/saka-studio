@@ -536,7 +536,12 @@ def worker(request_file):
             elif mode == "compare":
                 import neoncore
 
-                with binary(request["other"]):
+                with binary(request["other"]) as (other, _):
+                    if request.get("expected_hash"):
+                        import hashlib
+
+                        if hashlib.sha256(other).hexdigest() != request["expected_hash"]:
+                            raise ValueError("Второй файл изменился. Обновите список и повторите сравнение.")
                     result = json.loads(neoncore.compare(request["file"], request["other"]))
                     from text_diff import diff_text
 

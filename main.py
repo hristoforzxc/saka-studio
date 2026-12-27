@@ -34,6 +34,10 @@ def run_worker(request):
             params = json.loads(request.read_bytes())
             if params["mode"] == "project_scan":
                 value = scan(params["paths"], progress)
+            elif params["mode"] == "project_folders":
+                from folder_diff import compare_folders
+
+                value = compare_folders(params["left"], params["right"], progress)
             elif params["mode"] == "project_search":
                 value = search(params["files"], params["query"], params["encoding"], progress)
             else:

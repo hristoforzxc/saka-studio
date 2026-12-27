@@ -434,7 +434,7 @@ class Differences(QWidget):
         self.listing.set_rows([])
         self.show_mode()
 
-    def compare(self, second):
+    def compare(self, second, expected_hash=None):
         second = Path(second).absolute()
 
         def loaded(result):
@@ -457,7 +457,7 @@ class Differences(QWidget):
             self.show_mode()
             self.host.go("diff")
 
-        self.host.run("compare", "Сравнение файлов", loaded, other=second)
+        self.host.run("compare", "Сравнение файлов", loaded, other=second, expected_hash=expected_hash)
 
     def jump(self, item):
         if item[0] >= self.host.report["size"]:

@@ -8,9 +8,10 @@ from collections import Counter
 from pathlib import Path
 from xml.parsers import expat
 
-from PySide6.QtCore import QSignalBlocker, Qt
+from PySide6.QtCore import QSignalBlocker, Qt, Signal
 from PySide6.QtWidgets import (
     QApplication,
+    QCheckBox,
     QHeaderView,
     QPlainTextEdit,
     QStyledItemDelegate,
@@ -41,6 +42,13 @@ MAX_CELLS = 120_000
 MAX_DEPTH = 64
 MAX_PATH = 512
 FORMATS = ("Текст", "JSON", "JSONL", "CSV", "TSV", "XML", "INI")
+DELIMITERS = {
+    "Авто": None,
+    "Запятая  ,": ",",
+    "Точка с запятой  ;": ";",
+    "Табуляция": "\t",
+    "Вертикальная черта  |": "|",
+}
 TEXT_COLUMNS = ["Смещение", "Строка", "Байт", "Текст"]
 TREE_COLUMNS = ["Смещение", "Путь", "Тип", "Значение"]
 
@@ -92,16 +100,41 @@ def ini_rows(text, codec, base):
             yield start, path, "Параметр", pair[1].strip(), width
 
 
-def tabular(text, codec, base, tsv):
-    # Pick the delimiter from a single record. Unrestricted dialect sniffing is expensive on long lines.
-    delimiter = "\t"
-    if not tsv:
-        first = re.split(r"[\r\n]", text[:8192].lstrip(), maxsplit=1)[0]
-        delimiter = max(",;\t|", key=lambda ch: len(next(csv.reader([first], delimiter=ch))))
+def detect_delimiter(text):
+    # Count consistent multi-field records, including quoted newlines. Bound the sample
+    # so trying all four candidates is inexpensive even for a very long first record.
+    sample = text[:8192]
+
+    def score(separator):
+        widths = Counter()
+        try:
+            records = csv.reader(io.StringIO(sample, newline=""), delimiter=separator, strict=True)
+            for index, values in enumerate(records):
+                if len(values) > 1:
+                    widths[len(values)] += 1
+                if index >= 19:
+                    break
+        except csv.Error:
+            pass  # A cut-off last record is ignored. The actual parse below is strict.
+        return max(widths.values(), default=0), sum(widths.values()), max(widths, default=0)
+
+    return max(",;\t|", key=score)
+
+
+def tabular(text, codec, base, delimiter, truncated):
     stream = io.StringIO(text, newline="")
     reader = csv.reader(stream, delimiter=delimiter, strict=True)
     previous, line = 0, 1
-    for values in reader:
+    while True:
+        try:
+            values = next(reader, None)
+        except csv.Error as error:
+            # The 1 MiB preview may end inside a multi-line field. Keep complete records.
+            if truncated and stream.tell() == len(text) and str(error) == "unexpected end of data":
+                return
+            raise
+        if values is None:
+            return
         end = stream.tell()
         raw = text[previous:end]
         if len(values) > MAX_COLUMNS:
@@ -109,6 +142,25 @@ def tabular(text, codec, base, tsv):
         yield base, line, *values, len(raw.rstrip("\r\n").encode(codec)) or len("\n".encode(codec))
         base += len(raw.encode(codec))
         previous, line = end, reader.line_num + 1
+
+
+def table_headers(names, width):
+    # The first two columns are metadata, never interpreted as user values.
+    headers = ["Смещение", "№ строки" if names else "Строка"]
+    used = {name.casefold() for name in headers}
+    for i in range(width):
+        name = " ".join(names[i].split()) if i < len(names) else ""
+        name = name or f"Поле {i + 1}"
+        if len(name) > 256:
+            raise ValueError("Заголовок длиннее 256 знаков. Отключите заголовки из первой строки.")
+        candidate = name
+        suffix = 2
+        while candidate.casefold() in used:
+            candidate = f"{name} ({suffix})"
+            suffix += 1
+        used.add(candidate.casefold())
+        headers.append(candidate)
+    return headers
 
 
 def check_path(path, depth):
@@ -244,7 +296,7 @@ def xml_rows(text, codec, base):
     return rows
 
 
-def read_rows(text, encoding, base, mode, truncated=False):
+def read_rows(text, encoding, base, mode, truncated=False, *, delimiter=None, first_row_header=False):
     """Return headers, rows (hidden last field is the byte count) and a preview warning."""
     codec = ENCODINGS[encoding]
     warning = "Показано начало файла до 1 МиБ." if truncated else ""
@@ -262,8 +314,18 @@ def read_rows(text, encoding, base, mode, truncated=False):
     headers = TEXT_COLUMNS if mode == "Текст" else TREE_COLUMNS
     try:
         tab = mode in ("CSV", "TSV")
+        names = ()
         if tab:
-            source = tabular(text, codec, base, mode == "TSV")
+            if delimiter is None:
+                delimiter = "\t" if mode == "TSV" else detect_delimiter(text)
+            source = tabular(text, codec, base, delimiter, truncated)
+            if first_row_header:
+                for item in source:
+                    if item[1] > MAX_ROWS:
+                        raise ValueError("В первых 10 000 строках нет заголовков.")
+                    if len(item) > 3:
+                        names = item[2:-1]
+                        break
         else:
             source = {
                 "Текст": text_rows,
@@ -272,12 +334,13 @@ def read_rows(text, encoding, base, mode, truncated=False):
                 "XML": xml_rows,
                 "INI": ini_rows,
             }[mode](text, codec, base)
-        records, width = [], 0
+        records, width = [], len(names)
         for item in source:
-            width = max(width, len(item) - 3)
-            if len(records) >= MAX_ROWS or (tab and (len(records) + 1) * width > MAX_CELLS):
+            next_width = max(width, len(item) - 3)
+            if len(records) >= MAX_ROWS or (tab and (len(records) + 1) * next_width > MAX_CELLS):
                 warning = "Показаны первые строки. Достигнут предел в 10 000 записей или 120 000 ячеек."
                 break
+            width = next_width
             if mode in ("JSON", "JSONL"):
                 # Escaped lone surrogates and NUL must remain printable and exportable.
                 item = tuple(
@@ -288,8 +351,8 @@ def read_rows(text, encoding, base, mode, truncated=False):
                 )
             records.append(item)
         if tab:
-            width = max(1, max((len(r) - 3 for r in records), default=0))
-            headers = ["Смещение", "Строка"] + [f"Поле {n + 1}" for n in range(width)]
+            width = max(1, width)
+            headers = table_headers(names, width)
             records = [(*r[:-1], *([""] * (width + 3 - len(r))), r[-1]) for r in records]
         return headers, records, warning
     except (ValueError, csv.Error, expat.ExpatError) as err:
@@ -313,6 +376,8 @@ class CompactCell(QStyledItemDelegate):
 
 
 class DataView(QWidget):
+    table_options_changed = Signal()
+
     def __init__(self, studio):
         super().__init__()
         self.host = studio
@@ -337,6 +402,21 @@ class DataView(QWidget):
         top.addStretch()
         top.addWidget(self.copy_button)
         top.addWidget(self.jump_button)
+        self.table_options = QWidget()
+        options = row(self.table_options)
+        self.delimiter = combo(list(DELIMITERS), "dataDelimiter", "Разделитель полей CSV")
+        self.delimiter.setFixedWidth(174)
+        self.first_row_header = identify(
+            QCheckBox("Заголовки из первой строки"), "dataFirstRowHeader", "Заголовки из первой строки"
+        )
+        self.first_row_header.setToolTip("Использовать первую непустую запись как имена столбцов")
+        self.delimiter_label = label("Разделитель", "muted")
+        options.addWidget(self.delimiter_label)
+        options.addWidget(self.delimiter)
+        options.addSpacing(6)
+        options.addWidget(self.first_row_header)
+        options.addStretch()
+        self.table_options.hide()
         self.warning = label("", "warn", True, True)
         self.warning.hide()
         self.table = Table("dataRows", TEXT_COLUMNS, [112, 74, 77, 0], {0: address})
@@ -351,6 +431,7 @@ class DataView(QWidget):
         self.preview.setPlaceholderText("Выберите запись, чтобы прочитать её значение.")
         layout = column(self)
         layout.addLayout(top)
+        layout.addWidget(self.table_options)
         layout.addWidget(self.warning)
         layout.addWidget(self.listing, 1)
         layout.addWidget(self.preview)
@@ -363,7 +444,13 @@ class DataView(QWidget):
         ]
         self.mode.currentIndexChanged.connect(self.rebuild)
         self.encoding.currentIndexChanged.connect(self.rebuild)
+        self.delimiter.currentIndexChanged.connect(self.update_table_options)
+        self.first_row_header.toggled.connect(self.update_table_options)
         self.reset_selection()
+
+    def update_table_options(self):
+        self.rebuild()
+        self.table_options_changed.emit()
 
     def focus_filter(self):
         self.search.setFocus()
@@ -374,6 +461,10 @@ class DataView(QWidget):
         self.raw = b""
         self.warning.hide()
         self.warning.clear()
+        self.table_options.hide()
+        with QSignalBlocker(self.delimiter), QSignalBlocker(self.first_row_header):
+            self.delimiter.setCurrentIndex(0)
+            self.first_row_header.setChecked(False)
         self.listing.set_rows([])
         if not path:
             return False
@@ -404,6 +495,10 @@ class DataView(QWidget):
     def rebuild(self):
         if not self.available:
             return
+        mode = self.mode.currentText()
+        self.table_options.setVisible(mode in ("CSV", "TSV"))
+        self.delimiter_label.setVisible(mode == "CSV")
+        self.delimiter.setVisible(mode == "CSV")
         encoding = self.encoding.currentText()
         try:
             text, base = decode(self.raw, encoding, self.truncated)
@@ -414,7 +509,15 @@ class DataView(QWidget):
             self.warning.setText(f"Невозможно прочитать текст как {encoding}. Выберите другую кодировку.")
             self.warning.show()
             return
-        headers, records, warning = read_rows(text, encoding, base, self.mode.currentText(), self.truncated)
+        headers, records, warning = read_rows(
+            text,
+            encoding,
+            base,
+            mode,
+            self.truncated,
+            delimiter=DELIMITERS[self.delimiter.currentText()] if mode == "CSV" else None,
+            first_row_header=self.first_row_header.isChecked(),
+        )
         self.warning.setText(warning)
         self.warning.setVisible(bool(warning))
         self.set_columns(headers)

@@ -15,7 +15,7 @@ from PySide6.QtWidgets import (
     QWidget,
     QMessageBox,
 )
-from app_info import NAME
+from app_info import NAME, VERSION
 from colors import set_theme, BLUE, DIM
 from widgets import button, column, icon, identify, label, mono, row, Table
 from panes import Band, Deck, Navigator, OutputTabs, Properties, code_section
@@ -23,6 +23,7 @@ from panes import Band, Deck, Navigator, OutputTabs, Properties, code_section
 PAGES = {
     "home": ("Начало", "home"),
     "project": ("Проект", "open"),
+    "folders": ("Папки", "diff"),
     "code": ("Код", "code"),
     "hex": ("HEX", "hex"),
     "overview": ("Обзор", "overview"),
@@ -39,9 +40,10 @@ PAGES = {
     "catalog": ("Каталог", "catalog"),
     "settings": ("Настройки", "settings"),
 }
-GENERAL = {"project", "home", "modules", "catalog", "settings"}
+GENERAL = {"project", "folders", "home", "modules", "catalog", "settings"}
 KEYS = {
     "project": "Ctrl+Shift+P",
+    "folders": "Ctrl+Shift+D",
     "data_view": "Ctrl+7",
     "overview": "Ctrl+1",
     "hex": "Ctrl+2",
@@ -146,6 +148,7 @@ class Workbench:
         a = self.action
         op = a(file, "Открыть файл…", self.choose_file, "open", "Ctrl+O", "openFile", BLUE)
         a(file, "Добавить папку в проект…", self.project.folder, "open", "Ctrl+Shift+O", "openFolder", BLUE)
+        a(file, "Сравнить папки…", lambda: self.go("folders"), "diff")
         a(file, "Открыть снимок проекта…", self.project.load_dialog, "file")
         a(file, "Открыть пример на Sakust", self.open_demo, "file")
         self.recent_menu = file.addMenu("Недавние файлы")
@@ -410,7 +413,7 @@ class Workbench:
             for key, idx in self.tab_ids.items():
                 visible = (
                     key == page
-                    or key == "project"
+                    or key in ("project", "folders")
                     or (key not in GENERAL and self.buttons[key].isEnabled())
                     or (not self.report and key in GENERAL)
                 )
@@ -423,7 +426,7 @@ class Workbench:
         self.forward.setEnabled(bool(self.forward_stack))
         self.location.setVisible(bool(self.report.get("size")) and (show or page == "modules"))
         self.modules_status.setVisible(not show)
-        self.file_type.setVisible(bool(self.report) and page != "project")
+        self.file_type.setVisible(bool(self.report) and page not in ("project", "folders"))
 
     def tab_selected(self, idx):
         if idx >= 0 and self.tabs.tabData(idx) in self.buttons:
@@ -463,6 +466,7 @@ class Workbench:
             self,
             f"Клавиши {NAME}",
             "Ctrl+O    Один файл для просмотра, два для сравнения, несколько для проекта\nCtrl+D    Сравнить со вторым файлом\n"
+            "Ctrl+Shift+D    Сравнить папки\n"
             "Ctrl+Shift+O    Добавить папку в проект\nCtrl+Shift+P    Открыть проект\nCtrl+Shift+F    Искать по проекту\nCtrl+7    Текстовые данные\n"
             "Ctrl+P    Найти имя, секцию, строку, ресурс или запись архива\nCtrl+G    Перейти по смещению, VA или RVA\nCtrl+E    Точка входа\nCtrl+L    Фильтр слева\n"
             "Ctrl+F    Поиск в листинге, таблице или байтах\nF3 / Shift+F3    Следующее / предыдущее совпадение\n"
@@ -477,7 +481,7 @@ class Workbench:
         dialog = QMessageBox(self)
         dialog.setWindowTitle(f"О программе {NAME}")
         dialog.setIconPixmap(self.windowIcon().pixmap(QSize(80, 80), self.devicePixelRatioF()))
-        dialog.setText(f"<h2>{NAME}</h2>Windows x64")
+        dialog.setText(f"<h2>{NAME}</h2>{'.'.join(map(str, VERSION))} · Windows x64")
         dialog.setInformativeText(
             "Статический анализ локальных файлов. Ядро Sakust, интерфейс Qt, чтение инструкций Capstone.\n\n"
             "Адреса вычисляются из структуры файла. Листинг содержит до 2 048 инструкций за раз. "

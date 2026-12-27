@@ -405,6 +405,16 @@ def run(app, output=None):
                     and w.data_view.table.grid.rows[1][2:4] == ("banana", "150"),
                     "CSV automatic view",
                 )
+                w.data_view.delimiter.setCurrentIndex(1)
+                verify(w.data_view.table.grid.rows[0][2] == "item;price", "manual CSV delimiter")
+                w.data_view.delimiter.setCurrentIndex(2)
+                w.data_view.first_row_header.setChecked(True)
+                verify(
+                    w.data_view.table.grid.headers == ["Смещение", "№ строки", "item", "price"]
+                    and len(w.navigator.parts.grid.rows) == 1
+                    and "banana" in w.navigator.parts.grid.rows[0][0],
+                    "CSV column names and navigator refresh",
+                )
                 w.clear_document()
                 wait()
                 verify(
@@ -429,6 +439,97 @@ def run(app, output=None):
                     w.diff.listing.isVisible() and w.diff.listing.table.grid.rows,
                     "switch back to byte comparison",
                 )
+                w.reload()
+                wait()
+                verify(
+                    w.diff.other == revision and w.diff.data["changed"], "reload both sides of a comparison"
+                )
+                before, after = work / "до", work / "после"
+                for directory in (before, after):
+                    directory.mkdir()
+                    (directory / "same.txt").write_bytes(b"same")
+                (before / "table.csv").write_bytes(b"product;count\npear;3\n")
+                (after / "table.csv").write_bytes(b"product;count\npear;4\n")
+                (before / "removed.txt").write_bytes(b"old")
+                (after / "added.txt").write_bytes(b"new")
+                (before / "a.txt").write_bytes(b"rename me")
+                (after / "b.txt").write_bytes(b"rename me")
+                w.buttons["folders"].trigger()
+                folders = w.folders
+                folders.set_paths(before, after)
+                folders.run_btn.click()
+                wait()
+                verify(
+                    w.current == "folders"
+                    and len(project.files) == 3
+                    and folders.result["unchanged"] == 1
+                    and {r[-1]["status"] for r in folders.table.grid.rows}
+                    == {"added", "removed", "changed", "renamed"},
+                    "compare folder trees independently of open project",
+                )
+                folders.kind.setCurrentIndex(1)
+                verify(
+                    len(folders.table.grid.rows) == 1 and folders.table.grid.rows[0][1] == "table.csv",
+                    "filter change type",
+                )
+                folders.kind.setCurrentIndex(0)
+                w.focus_search()
+                folders.listing.search.setText("table.csv")
+                folders.save(work / "changes.json")
+                data = json.loads((work / "changes.json").read_bytes())
+                verify(
+                    data["total_changes"] == 4
+                    and len(data["changes"]) == 1
+                    and data["changes"][0]["path"] == "table.csv"
+                    and str(work) not in str(data),
+                    "filtered folder report without local roots",
+                )
+                folders.save(work / "changes.csv")
+                verify(
+                    len((work / "changes.csv").read_bytes().splitlines()) == 2,
+                    "export visible folder changes to CSV",
+                )
+                try:
+                    folders.save(before / "table.csv")
+                except ValueError:
+                    verify((before / "table.csv").read_bytes().endswith(b"pear;3\n"), "protect folder inputs")
+                else:
+                    raise RuntimeError("folder input not protected")
+                folders.table.picked.emit(folders.table.grid.raw(0))
+                wait()
+                verify(
+                    w.current == "diff"
+                    and w.path == before / "table.csv"
+                    and w.diff.other == after / "table.csv",
+                    "open changed file pair from folder view",
+                )
+                w.history(-1)
+                verify(
+                    w.current == "folders" and len(folders.table.grid.order) == 1,
+                    "return to filtered folder list",
+                )
+                existing = folders.result
+                w.reload()
+                w.escape()
+                wait()
+                verify(folders.result is existing and not w.job.process, "cancel folder refresh")
+                folders.swap()
+                verify(
+                    not folders.result and not folders.export_btn.isEnabled(),
+                    "discard rows for different roots",
+                )
+                w.open_files([str(after), str(before)])
+                wait()
+                verify(
+                    folders.roots == (after, before) and len(folders.table.grid.order) == 4,
+                    "drop two folders",
+                )
+                folders.kind.setCurrentIndex(3)
+                folders.table.picked.emit(folders.table.grid.raw(0))
+                wait()
+                verify(w.path == after / "added.txt" and not w.diff.other, "open a file present on one side")
+                w.clear_document()
+                verify(w.current == "folders" and len(project.files) == 3, "close file returns to comparison")
                 result["ok"] = True
             finally:
                 if w is not None:

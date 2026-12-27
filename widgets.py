@@ -293,6 +293,7 @@ class Rows(QAbstractTableModel):
         self.rows = []
         self.order = []
         self.query = ""
+        self.extra_search_text = None
         self.sort_col = -1
         self.reverse = False
 
@@ -307,6 +308,8 @@ class Rows(QAbstractTableModel):
             self.order = []
             for index, values in enumerate(self.rows):
                 line = " ".join(self.text(values, col) for col in range(len(self.headers))).casefold()
+                if self.extra_search_text is not None:
+                    line += " " + self.extra_search_text(values).casefold()
                 if all(t in line for t in tokens):
                     self.order.append(index)
         else:
@@ -422,6 +425,10 @@ class Table(QTableView):
             QApplication.clipboard().setText("\n".join(lines))
 
     def csv_bytes(self):
+        # Export the typed filter even when the user saves before the debounce fires.
+        listing = self.parentWidget()
+        if isinstance(listing, FilterTable) and listing.timer.isActive():
+            listing.apply_filter()
         records = (dict(enumerate(self.grid.rows[idx])) for idx in self.grid.order)
         return csv_bytes(records, enumerate(self.grid.headers))
 

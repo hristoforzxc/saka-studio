@@ -39,15 +39,28 @@ class Job(QObject):
 
     def start(self, label, request, callback, seconds=180):
         self.stop(quiet=True)
-        folder = tempfile.TemporaryDirectory(prefix="SakaStudio-", ignore_cleanup_errors=True)
-        self.directory = folder
-        name = "discover.json" if request["mode"] == "discover" else "request.json"
-        if request["mode"] in ("project_scan", "project_search"):
+        mode = request["mode"]
+        project = mode in ("project_scan", "project_search", "project_folders")
+        name = "discover.json" if mode == "discover" else "request.json"
+        if project:
             name = "project.json"
+        try:
+            folder = tempfile.TemporaryDirectory(prefix="SakaStudio-", ignore_cleanup_errors=True)
+            self.directory = folder
+            spec = Path(folder.name) / name
+            spec.write_text(json.dumps(request, default=str), encoding="ascii")
+        except (OSError, ValueError, TypeError, RecursionError) as exc:
+            self.cleanup()
+            if isinstance(exc, OSError):
+                self.failed.emit(
+                    "Не удалось создать временные файлы. Проверьте права доступа и место на диске."
+                )
+            else:
+                self.failed.emit("Не удалось подготовить параметры операции.")
+            return
+        if project:
             self.label = label
             self.poll.start()
-        spec = Path(folder.name) / name
-        spec.write_text(json.dumps(request, default=str), encoding="ascii")
         args = ["--worker", str(spec)]
         if not getattr(sys, "frozen", False):
             args[:0] = ["-X", "utf8", str(Path(__file__).with_name("main.py"))]

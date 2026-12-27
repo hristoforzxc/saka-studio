@@ -215,7 +215,7 @@ def _blocks(path, initial, digest):
 def scan(paths: list[str], progress=None) -> dict:
     """Read each distinct path once, retaining separate names for identical content."""
     batch = _Batch()
-    files = []
+    files: list[dict] = []
     for path, info in _walk(paths, batch):
         if progress:
             progress(len(files), MAX_BYTES - batch.remaining)
@@ -280,7 +280,7 @@ def _matches(path, info, expected, needle, mode, limit):
     digest = hashlib.sha256()
     kept = b""
     consumed = 0
-    hits = []
+    hits: list[dict] = []
     for block in _blocks(path, info, digest):
         if len(hits) > limit:
             continue  # still hash the rest so results always refer to the snapshot
@@ -310,7 +310,7 @@ def search(files: list[dict], query: str, mode: str, progress=None) -> dict:
     """Search a project snapshot. Never publish stale matches from changed files."""
     needle = search_bytes(query, mode)
     batch = _Batch()
-    hits = []
+    hits: list[dict] = []
     seen = set()
     if len(files) > MAX_FILES:
         batch.error(f"Поиск ограничен первыми {MAX_FILES} файлами.", limit=True)
