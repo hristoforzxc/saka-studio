@@ -76,8 +76,45 @@ def gui_test(command: list[str], report: Path) -> dict:
     return result
 
 
+def smoke_mcp(command: list[str], work: Path) -> None:
+    """Exercise inherited pipes, including the windowed PyInstaller bootloader."""
+    root = work / "Проект MCP"
+    root.mkdir()
+    target = root / "notes.txt"
+    target.write_bytes("строка".encode())
+    messages: list[dict] = [
+        {
+            "id": 1,
+            "method": "initialize",
+            "params": {
+                "protocolVersion": "2025-11-25",
+                "clientInfo": {"name": "release-test", "version": "1"},
+                "capabilities": {},
+            },
+        },
+        {"method": "notifications/initialized"},
+        {"id": 2, "method": "tools/list"},
+        {
+            "id": 3,
+            "method": "tools/call",
+            "params": {"name": "read_text", "arguments": {"path": target.name}},
+        },
+    ]
+    payload = b"".join(json.dumps({"jsonrpc": "2.0", **m}).encode() + b"\n" for m in messages)
+    result = subprocess.run(
+        [*command, "--mcp", "--root", str(root)], input=payload, capture_output=True, check=True, timeout=60
+    )
+    replies = [json.loads(line) for line in result.stdout.splitlines()]
+    require([r["id"] for r in replies] == [1, 2, 3], "Unexpected MCP stdout")
+    names = {t["name"] for t in replies[1]["result"]["tools"]}
+    require("preview_patch" in names and "apply_patch" not in names, "Read-only tools expected")
+    require(replies[2]["result"]["structuredContent"]["text"] == "строка", "MCP text mismatch")
+    print("MCP stdio handshake, discovery and Unicode read passed")
+
+
 def smoke_test(folder: Path, work: Path) -> None:
     gui, cli = (folder / name for name in EXECUTABLES)
+    smoke_mcp([str(gui)], work)
     sample = folder / "demo.sample"
     check = json.loads(subprocess.check_output([cli, "inspect", sample], timeout=60))
     require(check["sha256"] == digest(sample), "Native CLI hash mismatch")

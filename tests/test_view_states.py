@@ -8,7 +8,8 @@ from unittest.mock import Mock, patch
 from PySide6.QtCore import QEvent
 from PySide6.QtWidgets import QApplication, QPushButton
 
-from data_view import DataView, read_rows
+from data_rows import read_rows
+from data_view import DataView
 from folder_diff import PARTIAL_WARNING, compare_folders
 from folder_view import FolderView
 from project_core import scan
@@ -114,7 +115,7 @@ class ViewStatesTest(unittest.TestCase):
 
     def test_table_limit_warning_names_the_limit_that_stopped_reading(self):
         for limit, expected, other in (("MAX_ROWS", "записей", "ячеек"), ("MAX_CELLS", "ячеек", "записей")):
-            with self.subTest(limit=limit), patch("data_view." + limit, 5):
+            with self.subTest(limit=limit), patch("data_rows." + limit, 5):
                 _, rows, warning = read_rows("a,b\n" * 6, "UTF-8", 0, "CSV")
                 self.assertEqual(len(rows), 5 if limit == "MAX_ROWS" else 2)
                 self.assertIn(f"5 {expected}", warning)

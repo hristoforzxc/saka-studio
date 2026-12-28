@@ -68,9 +68,9 @@ jobs:
         run: python tests/windows_dialog_check.py
       - name: Run regression and limit tests without skips
         run: |
-          python -c "import unittest as u, sys; r=u.TextTestRunner(verbosity=2).run(u.defaultTestLoader.discover('tests')); sys.exit(not r.wasSuccessful() or bool(r.skipped) or r.testsRun < 155)"
+          python -c "import unittest as u, sys; r=u.TextTestRunner(verbosity=2).run(u.defaultTestLoader.discover('tests')); sys.exit(not r.wasSuccessful() or bool(r.skipped) or r.testsRun < 179)"
       - run: python build.py
-      - name: Check source and packaged GUI, verify archives and exercise both unpacked executables
+      - name: Check GUI, archives, unpacked CLI and MCP over stdio
         run: python release_bundle.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:

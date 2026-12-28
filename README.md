@@ -1,8 +1,8 @@
 # <img src="logo.png" alt="" width="40" height="40"> saka studio
 
-**[Скачать для Windows x64](https://github.com/hristoforzxc/saka-studio/releases/latest/download/SakaStudio-Windows-x64.zip)** · [Все выпуски](https://github.com/hristoforzxc/saka-studio/releases) · [Команды для проектов](PROJECT_CLI.md) · [Сборка из исходников](#сборка-из-исходников)
+**[Скачать для Windows x64](https://github.com/hristoforzxc/saka-studio/releases/latest/download/SakaStudio-Windows-x64.zip)** · [Все выпуски](https://github.com/hristoforzxc/saka-studio/releases) · [Подключить ИИ по MCP](MCP.md) · [Команды для проектов](PROJECT_CLI.md) · [Сборка из исходников](#сборка-из-исходников)
 
-saka studio сравнивает файлы и папки, ищет текст в проекте и показывает байты выбранной строки, инструкции или поля JSON. Исходные файлы открываются только для чтения.
+saka studio сравнивает файлы и папки, ищет текст в проекте и показывает байты выбранной строки, инструкции или поля JSON. В обычном режиме программа открывает исходные файлы только для чтения. Для MCP можно отдельно разрешить правку текстовых документов.
 
 ## С чего начать
 
@@ -18,6 +18,12 @@ saka studio сравнивает файлы и папки, ищет текст �
 | Посмотреть текст или таблицу | Откройте вкладку **Данные** с помощью **Ctrl+7**. |
 
 ![Список файлов проекта с форматами, размерами, количеством копий и SHA-256](project.png)
+
+## Управление через MCP
+
+Выберите **Инструменты → Подключить ИИ по MCP…**, укажите папку и скопируйте настройки в клиент. Сервер работает через стандартные потоки ввода и вывода. Устанавливать Python или запускать сервер вручную не нужно.
+
+Попросите ИИ найти значение в проекте, показать найденное место в окне saka studio или подготовить замену. Чтобы применять изменения и отменять их в текущем сеансе, включите **Разрешить правки текстовых документов** перед копированием настроек. [Примеры, команды и ограничения](MCP.md).
 
 ## Сравнение папок
 
@@ -199,7 +205,7 @@ python -m venv .venv
 
 ### Сборка EXE
 
-Для пересборки ядра и CLI нужны исходники компилятора Sakust с поддержкой `lib --python`, MSVC x64 и Windows SDK. Версии и контрольные суммы локальной сборки указаны в [native-build.json](https://github.com/hristoforzxc/saka-studio/blob/v2026.12.28.1/native-build.json).
+Для пересборки ядра и CLI нужны исходники компилятора Sakust с поддержкой `lib --python`, MSVC x64 и Windows SDK. Версии и контрольные суммы локальной сборки указаны в [native-build.json](https://github.com/hristoforzxc/saka-studio/blob/v2026.12.28.2/native-build.json).
 
 ```powershell
 git clone https://github.com/hristoforzxc/Sakust.git ..\Sakust
@@ -241,7 +247,7 @@ Get-Content -LiteralPath $result -Encoding utf8 -Raw
 
 ```powershell
 $repo = 'hristoforzxc/saka-studio'
-$tag = 'v2026.12.28.1'
+$tag = 'v2026.12.28.2'
 $commit = gh api "repos/$repo/commits/$tag" --jq .sha
 if ($LASTEXITCODE -or $commit -notmatch '^[0-9a-f]{40}$') { throw 'Не удалось проверить тег' }
 gh attestation verify .\SakaStudio-Windows-x64.zip --repo $repo --signer-workflow "$repo/.github/workflows/windows.yml" --source-digest $commit --deny-self-hosted-runners
@@ -263,6 +269,6 @@ Get-Content -LiteralPath .\SHA256SUMS.txt -Encoding utf8 -ErrorAction Stop | For
 
 Перед обновлением закройте приложение, скопируйте `studio.ini` и оставьте прежнюю папку программы. Распакуйте новую версию отдельно. Для отката закройте её и запустите прежний EXE. Чтобы вернуть настройки, при закрытой программе сохраните текущий профиль и восстановите предыдущую копию.
 
-Если прежняя папка не сохранилась, скачайте [выпуск v2026.12.27.2](https://github.com/hristoforzxc/saka-studio/releases/tag/v2026.12.27.2) и [проверьте его происхождение](#проверка-происхождения-выпуска). Укажите в `$tag` значение `v2026.12.27.2`.
+Если прежняя папка не сохранилась, скачайте [выпуск v2026.12.28.1](https://github.com/hristoforzxc/saka-studio/releases/tag/v2026.12.28.1) и [проверьте его происхождение](#проверка-происхождения-выпуска). Укажите в `$tag` значение `v2026.12.28.1`.
 
-[Проверка версии 2026.12.28.1 по методике ECC](ECC_AUDIT.md)
+[Проверка версии 2026.12.28.2 по методике ECC](ECC_AUDIT.md)

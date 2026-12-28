@@ -155,7 +155,7 @@ class _Batch:
         return True
 
 
-def _walk(paths, batch):
+def _walk(paths, batch, accept=None):
     if len(paths) > MAX_SOURCES:
         batch.error(f"Показаны первые {MAX_SOURCES} источников.", limit=True)
     queue = deque(paths[:MAX_SOURCES])
@@ -169,6 +169,8 @@ def _walk(paths, batch):
                 continue
             seen.add(path)
             info = _checked_stat(path)
+            if accept is not None and not accept(path, info):
+                continue
             if stat.S_ISREG(info.st_mode):
                 yield path, info
                 continue
@@ -218,12 +220,12 @@ def _blocks(path, initial, digest, buffer=None):
             raise ValueError(changed)
 
 
-def scan(paths: list[str], progress=None) -> dict:
+def scan(paths: list[str], progress=None, *, accept=None) -> dict:
     """Read each distinct path once, retaining separate names for identical content."""
     batch = _Batch()
     files: list[dict] = []
     buffer = memoryview(bytearray(BLOCK_SIZE))
-    for path, info in _walk(paths, batch):
+    for path, info in _walk(paths, batch, accept):
         if progress:
             progress(len(files), MAX_BYTES - batch.remaining)
         if len(files) >= MAX_FILES:

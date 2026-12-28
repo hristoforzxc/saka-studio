@@ -219,6 +219,7 @@ class Workbench(QMainWindow):
         self.group = group
         tools.addSeparator()
         a(tools, "Обновить список модулей", studio.discover, "reload")
+        a(tools, "Подключить ИИ по MCP…", self.mcp_setup, "settings", name="mcpSetup")
         for dock in self.docks:
             window.addAction(dock.toggleViewAction())
         self.reset_action = a(window, "Восстановить панели", self.reset_layout, "layout", "Ctrl+Shift+0")
@@ -532,6 +533,11 @@ class Workbench(QMainWindow):
         listing.search.setFocus()
         dialog.exec()
         dialog.deleteLater()
+
+    def mcp_setup(self):
+        from mcp_window import SetupDialog
+
+        SetupDialog(self._studio).exec()
 
     def about(self):
         dialog = QMessageBox(self)

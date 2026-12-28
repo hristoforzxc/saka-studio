@@ -62,7 +62,7 @@ def profile_path(root):
 
 
 class Studio(Workbench):
-    def __init__(self, settings_file=None):
+    def __init__(self, settings_file=None, *, auto_discover=True):
         super().__init__()
         identify(self, "sakaStudio", NAME)
         self.setWindowTitle(NAME)
@@ -107,7 +107,8 @@ class Studio(Workbench):
         self.resize(min(1380, int(available.width() * 0.93)), min(884, int(available.height() * 0.92)))
         if self.settings.contains("geometry"):
             self.restoreGeometry(self.settings.value("geometry"))
-        QTimer.singleShot(0, self.discover)
+        if auto_discover:
+            QTimer.singleShot(0, self.discover)
 
     def get_state(self, key, default):
         try:

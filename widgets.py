@@ -43,6 +43,7 @@ from PySide6.QtWidgets import (
 
 from analysis import address
 from colors import ACCENT, BLUE, DIM, GOLD, paint, set_theme, tint
+from data_rows import number
 from project_io import csv_bytes
 
 # Keep the public control and theme imports available to existing views.
@@ -62,10 +63,6 @@ RIGHT = Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
 LEFT = Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
 CENTER = Qt.AlignmentFlag.AlignCenter
 HORIZONTAL = Qt.Orientation.Horizontal
-
-
-def number(n):
-    return f"{n:,}".replace(",", "\u202f")
 
 
 def mono(size=10):

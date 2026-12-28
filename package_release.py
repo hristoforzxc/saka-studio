@@ -18,6 +18,7 @@ RESOURCES = (
     "README.md",
     "ECC_AUDIT.md",
     "PROJECT_CLI.md",
+    "MCP.md",
     "THIRD_PARTY.md",
     "listing.png",
     "project.png",

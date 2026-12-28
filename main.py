@@ -58,6 +58,10 @@ def run_worker(request):
 
 
 def main():
+    if sys.argv[1:2] == ["--mcp"]:
+        from saka_mcp import serve
+
+        return serve(sys.argv[2:])
     if sys.argv[1:2] == ["--project-cli"]:
         import project_cli
 

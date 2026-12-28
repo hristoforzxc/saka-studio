@@ -11,18 +11,17 @@ from unittest.mock import Mock, patch
 from PySide6.QtCore import QEvent, Qt
 from PySide6.QtWidgets import QApplication
 
-from data_view import (
+from data_rows import (
     DELIMITERS,
     MAX_BYTES,
     MAX_COLUMNS,
     MAX_ROWS,
     TEXT_COLUMNS,
     TREE_COLUMNS,
-    DataView,
-    decode,
-    detect,
     read_rows,
 )
+from data_view import DataView
+from text_codec import decode, detect
 
 
 class DataParsingTest(unittest.TestCase):
@@ -134,7 +133,7 @@ class DataParsingTest(unittest.TestCase):
         self.assertFalse(warning)
         self.assertEqual(headers[2:], ["имя", "Поле 2", "Имя (2)", "значение", "Поле 5"])
         self.assertEqual(rows[0][2:-1], ("1", "2", "3", "", ""))
-        with patch("data_view.MAX_CELLS", 4):
+        with patch("data_rows.MAX_CELLS", 4):
             _, rows, warning = read_rows("a;b;c\n1\n2\n3", "UTF-8", 0, "CSV", first_row_header=True)
         self.assertTrue(warning)
         self.assertEqual(len(rows), 1)
