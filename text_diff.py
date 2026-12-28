@@ -114,9 +114,8 @@ def diff_text(first_path, second_path):
             rows.append((a, b, status, before, after, offset, size))
             totals[status] += 1
         i, j = stop_old + 1, stop_new + 1
-    summary = (
-        f"{old_encoding} → {new_encoding}  ·  Изменено {totals['Изменено']}  ·  "
-        f"Добавлено {totals['Добавлено']}  ·  Удалено {totals['Удалено']}. "
-        "BOM и окончания строк игнорируются. До 1 МиБ, 10 000 строк и 8192 знаков в строке."
-    )
+    encoding = old_encoding if old_encoding == new_encoding else f"{old_encoding} → {new_encoding}"
+    counts = [f"{name} {totals[name]}" for name in ("Изменено", "Добавлено", "Удалено") if totals[name]]
+    changes = "  ·  ".join(counts) or "Строки совпадают"
+    summary = f"{encoding}  ·  {changes}. BOM и окончания строк не учитываются."
     return {"rows": rows, "summary": summary}

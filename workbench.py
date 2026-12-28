@@ -8,6 +8,7 @@ from PySide6.QtCore import QSignalBlocker, QSize, Qt, QTimer
 from PySide6.QtGui import QAction, QActionGroup, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
+    QDialog,
     QDockWidget,
     QMainWindow,
     QMenu,
@@ -23,7 +24,7 @@ from PySide6.QtWidgets import (
 from app_info import NAME, VERSION
 from colors import BLUE, DIM, set_theme
 from panes import Band, Deck, Navigator, OutputTabs, Properties, code_section
-from widgets import Table, button, column, icon, identify, label, mono, row
+from widgets import FilterTable, Table, button, column, icon, identify, label, mono, row
 
 if TYPE_CHECKING:
     from studio import Studio
@@ -136,7 +137,6 @@ class Workbench(QMainWindow):
         self.build_commands()
         self.build_status()
         self.outputs.load()
-        self.outputs.log(f"{NAME}  •  Локальный анализ файлов  •  Sakust")
 
     def action(self, menu, title, callback, glyph="", key="", name="", tone=DIM):
         action = QAction(title, self)
@@ -148,6 +148,7 @@ class Workbench(QMainWindow):
             action.setIcon(icon(glyph, tone))
         if key:
             action.setShortcut(QKeySequence(key))
+            self.shortcut_actions.append(action)
         action.setToolTip(title.replace("&", "") + ("  ·  " + key if key else ""))
         action.triggered.connect(lambda checked=False: callback())
         menu.addAction(action)
@@ -155,6 +156,7 @@ class Workbench(QMainWindow):
 
     def build_commands(self):
         studio = self._studio
+        self.shortcut_actions: list[QAction] = []
         self.menuBar().setNativeMenuBar(False)
         self.brand = button(NAME, self.about, style="flat", tip=f"О программе {NAME}", name="studioBrand")
         self.brand.setIcon(self.windowIcon())
@@ -220,7 +222,7 @@ class Workbench(QMainWindow):
         for dock in self.docks:
             window.addAction(dock.toggleViewAction())
         self.reset_action = a(window, "Восстановить панели", self.reset_layout, "layout", "Ctrl+Shift+0")
-        self.focus_action = a(window, "Только центральная область", self.focus_mode, "", "F11")
+        self.focus_action = a(window, "Скрыть или вернуть панели", self.focus_mode, "", "F11")
         self.focus_action.setCheckable(True)
         self.focus_layout = None
         window.addSeparator()
@@ -265,7 +267,7 @@ class Workbench(QMainWindow):
         op.setIconText("Открыть")
         bar.addSeparator()
         bar.addAction(quick)
-        quick.setIconText("Быстрый переход  Ctrl+P")
+        quick.setIconText("Переход  Ctrl+P")
         bar.widgetForAction(quick).setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         self.file_name = identify(label("", "muted", True), "fileName")
         self.file_name.setAlignment(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight)
@@ -340,18 +342,18 @@ class Workbench(QMainWindow):
         studio = self._studio
         menu = self.recent_menu
         menu.clear()
-        paths = studio.get_state("recent", [])
+        paths = studio.recent_files()
         for path in paths:
             entry = menu.addAction(path.replace("&", "&&"))
             entry.triggered.connect(lambda checked=False, p=path: studio.open_path(p))
         if paths:
             menu.addSeparator()
-            menu.addAction("Очистить список", studio.home.clear_recent)
+            menu.addAction("Очистить историю", studio.home.clear_recent)
         else:
             menu.addAction("Список пуст").setEnabled(False)
 
     def open_demo(self):
-        self._studio.open_path(DEMO, display_name="Пример Sakust · demo.exe")
+        self._studio.open_path(DEMO)
 
     def focus_nav(self):
         self.left_dock.show()
@@ -422,7 +424,7 @@ class Workbench(QMainWindow):
                 for dock in self.docks:
                     dock.hide()
         self.map_bar.setVisible(show and bool(studio.report.get("size")))
-        self.toolbar.show()
+        self.toolbar.setVisible(bool(studio.report))
         for act in (
             self.reset_action,
             self.focus_action,
@@ -487,20 +489,49 @@ class Workbench(QMainWindow):
         self.band.update()
 
     def key_help(self):
-        QMessageBox.information(
-            self,
-            f"Клавиши {NAME}",
-            "Ctrl+O    Один файл для просмотра, два для сравнения, несколько для проекта\nCtrl+D    Сравнить со вторым файлом\n"
-            "Ctrl+Shift+D    Сравнить папки\n"
-            "Ctrl+Shift+O    Добавить папку в проект\nCtrl+Shift+P    Открыть проект\nCtrl+Shift+F    Искать по проекту\nCtrl+7    Текстовые данные\n"
-            "Ctrl+P    Найти имя, секцию, строку, ресурс или запись архива\nCtrl+G    Перейти по смещению, VA или RVA\nCtrl+E    Точка входа\nCtrl+L    Фильтр слева\n"
-            "Ctrl+F    Поиск в листинге, таблице или байтах\nF3 / Shift+F3    Следующее / предыдущее совпадение\n"
-            "Alt+← / →    История переходов\nCtrl+Tab    Следующая вкладка\nCtrl+B    Закладка\n"
-            "F2    Задать имя\nF11    Скрыть или вернуть панели\n\nВ листинге\n"
-            "Пробел    Граф и листинг\nEnter    Перейти по ссылке или к байтам\nH    Показать байты\n"
-            "X    Ссылки текущей инструкции\nN    Задать имя\n;    Комментарий\n\nВ графе\n"
-            "Ctrl + колесо    Масштаб\n0    Вписать граф\nДвойной щелчок    К строке листинга",
+        dialog = QDialog(self)
+        dialog.setWindowTitle("Горячие клавиши")
+        layout = column(dialog, 8, 10)
+        table = Table(
+            "keyHelp", ["Клавиши", "Действие"], [168, 0], colors={0: BLUE}, monospaced=(0,), sortable=False
         )
+        listing = FilterTable(table, "Найти клавишу или действие")
+        descriptions = {
+            "Ctrl+O": "Открыть файл, снимок или два файла для сравнения",
+            "Ctrl+Shift+D": "Сравнить папки",
+            "Ctrl+G": "Перейти к смещению, VA или RVA",
+            "Ctrl+P": "Найти имя или перейти к адресу в файле",
+            "Ctrl+S": "Сохранить снимок проекта, сравнение папок или отчёт HTML",
+            "Alt+Up": "Вернуться из вложенного файла к архиву",
+            "F5": "Перечитать файл, обновить проект или сравнить папки заново",
+        }
+        rows = []
+        for action in self.shortcut_actions:
+            key = action.shortcut().toString()
+            rows.append((key, descriptions.get(key, action.text().removesuffix("…"))))
+        rows.extend([
+            ("Ctrl+Tab", "Следующая вкладка"),
+            ("Ctrl+Shift+Tab", "Предыдущая вкладка"),
+            ("Esc", "Отменить операцию или закрыть поиск"),
+            ("Пробел", "Переключить листинг и граф"),
+            ("Enter", "Перейти по ссылке или к байтам инструкции"),
+            ("X", "Показать ссылки инструкции"),
+            ("H", "Показать байты инструкции"),
+            ("G", "Перейти к адресу в листинге"),
+            ("N", "Задать имя в листинге"),
+            (";", "Добавить комментарий в листинге"),
+            ("Ctrl + колесо", "Изменить масштаб графа"),
+            ("0", "Вписать граф в окно"),
+            ("Двойной щелчок", "Перейти из графа в листинг"),
+        ])
+        listing.set_rows(rows)
+        layout.addWidget(listing, 1)
+        close = button("Закрыть", dialog.accept)
+        layout.addWidget(close, 0, Qt.AlignmentFlag.AlignRight)
+        dialog.resize(min(680, self.width()), min(530, self.height()))
+        listing.search.setFocus()
+        dialog.exec()
+        dialog.deleteLater()
 
     def about(self):
         dialog = QMessageBox(self)
@@ -508,9 +539,8 @@ class Workbench(QMainWindow):
         dialog.setIconPixmap(self.windowIcon().pixmap(QSize(80, 80), self.devicePixelRatioF()))
         dialog.setText(f"<h2>{NAME}</h2>{'.'.join(map(str, VERSION))} · Windows x64")
         dialog.setInformativeText(
-            "Статический анализ локальных файлов. Ядро Sakust, интерфейс Qt, чтение инструкций Capstone.\n\n"
-            "Адреса вычисляются из структуры файла. Листинг содержит до 2 048 инструкций за раз. "
-            "Граф показывает прямые переходы в пределах 120 инструкций. Ссылки относятся к текущему фрагменту.\n\n"
-            "Клавиша F1 открывает справку по управлению."
+            "Ядро Sakust, интерфейс Qt, чтение инструкций Capstone.\n\n"
+            "Листинг показывает до 2 048 инструкций, граф — до 120. "
+            "Ссылки и прямые переходы относятся к текущему фрагменту."
         )
         dialog.exec()

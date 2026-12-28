@@ -33,6 +33,7 @@ from widgets import (
     identify,
     label,
     mono,
+    number,
     row,
 )
 
@@ -95,7 +96,7 @@ def ini_rows(text, codec, base):
         else:
             pair = re.split(r"[=:]", clean, maxsplit=1)
             if len(pair) != 2 or not pair[0].strip():
-                raise ValueError(f"INI, строка {n}. Ожидалась пара ключ=значение.")
+                raise ValueError(f"В строке {n} ожидается запись «ключ=значение» или «ключ:значение».")
             path = (section + "/" if section else "") + pair[0].strip()
             check_path(path, 1)
             yield start, path, "Параметр", pair[1].strip(), width
@@ -139,7 +140,7 @@ def tabular(text, codec, base, delimiter, truncated):
         end = stream.tell()
         raw = text[previous:end]
         if len(values) > MAX_COLUMNS:
-            raise ValueError(f"В записи больше {MAX_COLUMNS} полей.")
+            raise ValueError(f"В записи со строки {line} больше {MAX_COLUMNS} полей.")
         yield base, line, *values, len(raw.rstrip("\r\n").encode(codec)) or len("\n".encode(codec))
         base += len(raw.encode(codec))
         previous, line = end, reader.line_num + 1
@@ -153,7 +154,9 @@ def table_headers(names, width):
         name = " ".join(names[i].split()) if i < len(names) else ""
         name = name or f"Поле {i + 1}"
         if len(name) > 256:
-            raise ValueError("Заголовок длиннее 256 знаков. Отключите заголовки из первой строки.")
+            raise ValueError(
+                f"Заголовок поля {i + 1} длиннее 256 знаков. Снимите флажок «Заголовки из первой строки»."
+            )
         candidate = name
         suffix = 2
         while candidate.casefold() in used:
@@ -165,8 +168,10 @@ def table_headers(names, width):
 
 
 def check_path(path, depth):
-    if depth > MAX_DEPTH or len(path) > MAX_PATH:
-        raise ValueError(f"Путь длиннее {MAX_PATH} знаков или глубина больше {MAX_DEPTH} уровней.")
+    if depth > MAX_DEPTH:
+        raise ValueError(f"Глубина вложения превышает {MAX_DEPTH} уровней.")
+    if len(path) > MAX_PATH:
+        raise ValueError(f"Путь длиннее {MAX_PATH} знаков.")
 
 
 def json_rows(text, codec, base, prefix="$"):
@@ -249,7 +254,7 @@ def json_lines(text, codec, base):
             try:
                 yield from json_rows(body, codec, start, f"[{line}]")
             except json.JSONDecodeError as err:
-                raise ValueError(f"Ошибка JSONL в строке {line}, столбец {err.colno}.") from err
+                raise ValueError(f"Ошибка JSONL в строке {line}, столбце {err.colno}.") from err
 
 
 def xml_rows(text, codec, base):
@@ -265,7 +270,7 @@ def xml_rows(text, codec, base):
     def begin(name, attributes):
         nonlocal previous, base
         if len(rows) + len(attributes) >= MAX_ROWS:
-            raise ValueError("В XML больше 10 000 записей.")
+            raise ValueError(f"В XML больше {number(MAX_ROWS)} записей.")
         start = parser.CurrentByteIndex
         base += len(source[previous:start].decode("utf-8").encode(codec))
         previous = start
@@ -303,9 +308,9 @@ def xml_rows(text, codec, base):
 def read_rows(text, encoding, base, mode, truncated=False, *, delimiter=None, first_row_header=False):
     """Return headers, rows (hidden last field is the byte count) and a preview warning."""
     codec = ENCODINGS[encoding]
-    warning = "Показано начало файла до 1 МиБ." if truncated else ""
+    warning = "Показано начало файла (до 1 МиБ)." if truncated else ""
     if truncated and mode in ("XML", "JSON"):
-        warning = "Для разбора целого документа нужен файл до 1 МиБ. Показано начало текста."
+        warning = f"Файл {mode} больше 1 МиБ. Показано начало в виде текста."
         mode = "Текст"
     if truncated and mode in ("CSV", "TSV", "JSONL", "INI"):
         # Do not interpret a partially read line as a complete record.
@@ -326,7 +331,7 @@ def read_rows(text, encoding, base, mode, truncated=False, *, delimiter=None, fi
             if first_row_header:
                 for item in source:
                     if item[1] > MAX_ROWS:
-                        raise ValueError("В первых 10 000 строках нет заголовков.")
+                        raise ValueError(f"В первых {number(MAX_ROWS)} строках нет заголовков.")
                     if len(item) > 3:
                         names = item[2:-1]
                         break
@@ -343,8 +348,11 @@ def read_rows(text, encoding, base, mode, truncated=False, *, delimiter=None, fi
         width = len(names)
         for item in source:
             next_width = max(width, len(item) - 3)
-            if len(records) >= MAX_ROWS or (tab and (len(records) + 1) * next_width > MAX_CELLS):
-                warning = "Показаны первые строки. Достигнут предел в 10 000 записей или 120 000 ячеек."
+            if len(records) >= MAX_ROWS:
+                warning = f"Показаны первые {number(MAX_ROWS)} записей."
+                break
+            if tab and (len(records) + 1) * next_width > MAX_CELLS:
+                warning = f"Таблица показана частично. Лимит просмотра — {number(MAX_CELLS)} ячеек."
                 break
             width = next_width
             if mode in ("JSON", "JSONL"):
@@ -363,9 +371,9 @@ def read_rows(text, encoding, base, mode, truncated=False, *, delimiter=None, fi
         return headers, records, warning
     except (ValueError, csv.Error, expat.ExpatError) as err:
         if isinstance(err, json.JSONDecodeError):
-            warning = f"Ошибка JSON в строке {err.lineno}, столбец {err.colno}."
+            warning = f"Ошибка JSON в строке {err.lineno}, столбце {err.colno}."
         elif isinstance(err, expat.ExpatError):
-            warning = f"Ошибка XML в строке {err.lineno}, столбец {err.offset + 1}."
+            warning = f"Ошибка XML в строке {err.lineno}, столбце {err.offset + 1}."
         elif isinstance(err, csv.Error):
             warning = "Не удалось прочитать поля таблицы. Проверьте кавычки и длину полей."
         else:
@@ -427,14 +435,13 @@ class DataView(QWidget):
         self.warning.hide()
         self.table = Table("dataRows", TEXT_COLUMNS, [112, 74, 77, 0], {0: address})
         self.table.setItemDelegate(CompactCell(self.table))
-        self.listing = FilterTable(self.table, "Найти путь, значение или смещение")
+        self.listing = FilterTable(self.table, "Фильтр по тексту или смещению")
         self.search = self.listing.search
         self.search.setMaxLength(512)
         self.preview = identify(QPlainTextEdit(), "dataPreview", "Значение выбранной записи")
         self.preview.setReadOnly(True)
         self.preview.setFont(mono())
         self.preview.setFixedHeight(68)
-        self.preview.setPlaceholderText("Выберите запись, чтобы прочитать её значение.")
         layout = column(self)
         layout.addLayout(top)
         layout.addWidget(self.table_options)
@@ -444,10 +451,6 @@ class DataView(QWidget):
         self.table.picked.connect(self.jump)
         self.table.selected.connect(self.select)
         self.table.grid.modelReset.connect(self.reset_selection)
-        self.table.extra_actions = [
-            ("Показать байты в HEX", self.jump),
-            ("Копировать значение", self.copy_value),
-        ]
         self.mode.currentIndexChanged.connect(self.rebuild)
         self.encoding.currentIndexChanged.connect(self.rebuild)
         self.delimiter.currentIndexChanged.connect(self.update_table_options)
@@ -512,7 +515,7 @@ class DataView(QWidget):
                 raise ValueError("NUL")
         except ValueError:
             self.listing.set_rows([])
-            self.warning.setText(f"Невозможно прочитать текст как {encoding}. Выберите другую кодировку.")
+            self.warning.setText(f"Не удалось прочитать текст в {encoding}. Выберите другую кодировку.")
             self.warning.show()
             return
         headers, records, warning = read_rows(
@@ -537,6 +540,18 @@ class DataView(QWidget):
         model = self.table.grid
         if headers == model.headers and model.colors:
             return
+        if headers == TREE_COLUMNS:
+            hint = "Фильтр по пути, значению или смещению"
+        elif headers == TEXT_COLUMNS:
+            hint = "Фильтр по тексту, номеру строки или смещению"
+        else:
+            hint = "Фильтр по значению, номеру строки или смещению"
+        self.search.setPlaceholderText(hint)
+        self.search.setAccessibleName(hint)
+        copy = "Копировать значение" if headers == TREE_COLUMNS else "Копировать строку"
+        self.copy_button.setToolTip(copy)
+        self.copy_button.setAccessibleName(copy)
+        self.table.extra_actions = [("Показать байты в HEX", self.jump), (copy, self.copy_value)]
         model.beginResetModel()
         model.headers = headers
         model.rows, model.order = [], []
@@ -566,6 +581,13 @@ class DataView(QWidget):
 
     def reset_selection(self):
         self.preview.clear()
+        if self.table.grid.order:
+            hint = "Выберите запись в таблице."
+        elif self.table.grid.rows:
+            hint = "Нет совпадений. Измените или очистите фильтр."
+        else:
+            hint = "Нет записей."
+        self.preview.setPlaceholderText(hint)
         self.jump_button.setEnabled(False)
         self.copy_button.setEnabled(False)
 
@@ -580,9 +602,12 @@ class DataView(QWidget):
         self.jump_button.setEnabled(True)
         self.copy_button.setEnabled(True)
         value = self.value(item)
+        self.preview.setPlaceholderText(
+            "Пустое значение" if self.table.grid.headers == TREE_COLUMNS else "Пустая строка"
+        )
         preview = value[:8192]
         if len(value) > len(preview):
-            preview += "\n… Нажмите «Копировать», чтобы получить значение целиком."
+            preview += "\n… В буфер обмена попадёт вся запись."
         self.preview.setPlainText(preview)
         if self.isVisible():
             self.host.cursor_at(item[0], length=item[-1])
@@ -590,7 +615,7 @@ class DataView(QWidget):
     def copy_value(self, item):
         if item:
             QApplication.clipboard().setText(self.value(item))
-            self.host.status("Значение скопировано")
+            self.host.status("Скопировано в буфер обмена")
 
     def copy_current(self):
         self.copy_value(self.table.current())

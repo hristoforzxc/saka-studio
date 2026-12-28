@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "version": "2026.12.27.2",
+  "version": "2026.12.28.1",
   "target": "windows-x64",
   "python": "3.12.7",
   "pyinstaller": "6.22.3",
@@ -42,7 +42,7 @@
     "--demo"
   ],
   "inputs_sha256": {
-    "app_info.py": "8d0e8625accda23b0675a6b20d564a424acd3cf844a87cfd2a208079e81fb666",
+    "app_info.py": "f2f0740e38b562137ed1049824fa04580f59ff26e405d95f16adb6cb855e1f70",
     "build_native.py": "ca52781434259ac4f3f2bf811add43be6c12d41224a150df4777fda88f62552f",
     "saka.ico": "264c5a6b392a55e1880f54b2e01fa16a35cd145c75151ba2088c70fb7d918db1",
     "sakust-src/demo.sak": "6ab8c96cd8d15834ce1d612eaf039626828ecd53806dc3853697dba95cca736a",
@@ -63,7 +63,7 @@
     "neoncore.h": "c92463f438ec9b12a9b503f32b77d5def766ece19c12a180246df22e7ec585c3",
     "neoncore.lib": "5532406f9386ecedccaec248c2d035524e256a5791059da792b924d1f149ba80",
     "demo.sample": "299946fed00af02095cb7c07e32f340fcc3f414489dc1bdf7df87f369bb4686b",
-    "build/dist/SakaCLI.exe": "252921913c7c7c5dbc8a976ea99121ca4fff0fc49ba0c94689a0994e3517a6e7"
+    "build/dist/SakaCLI.exe": "27430c277e25cba49c3671f5e04f0a9def431a9ffe81d51898924f5922381c65"
   },
   "verification": {
     "independent_builds_on_same_host": 3,

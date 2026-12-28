@@ -3,6 +3,7 @@
 from pathlib import Path
 
 from PySide6.QtCore import QSize, Qt, QTimer
+from PySide6.QtGui import QTextOption
 from PySide6.QtWidgets import (
     QApplication,
     QGridLayout,
@@ -12,6 +13,7 @@ from PySide6.QtWidgets import (
     QSizePolicy,
     QSplitter,
     QStackedWidget,
+    QTextEdit,
     QWidget,
 )
 
@@ -49,60 +51,72 @@ class Home(QWidget):
     def __init__(self, host):
         super().__init__()
         self.host = host
-        layout = column(self, 5, 7)
-        top = row(gap=6)
-        top.addWidget(button("Открыть…", host.choose_file, "open", "primary", "Ctrl+O", "startOpen"))
-        top.addWidget(button("Папка…", host.project.folder, "open", tip="Ctrl+Shift+O", name="startFolder"))
-        top.addWidget(button("Пример на Sakust", host.open_demo, "file", name="exampleFile"))
-        top.addWidget(label("Один файл для просмотра, два для сравнения, папка для проекта.", "muted"), 1)
-        self.clear = button("Очистить историю", self.clear_recent, style="flat", name="clearRecent")
-        top.addWidget(self.clear)
-        layout.addLayout(top)
-        self.recent = Table(
-            "recentFiles", ["Недавние файлы", "Папка"], [258, 0], colors={0: BLUE, 1: DIM}, sortable=False
-        )
-        self.recent.picked.connect(lambda item: host.open_path(item[2]))
-        layout.addWidget(self.recent, 1)
-        self.no_recent = panel()
-        empty = column(self.no_recent, 7, 8)
-        empty.addStretch()
+        surface = panel()
+        column(self, 0).addWidget(surface)
+        content = row(surface, 28, 24)
+        self.commands = QWidget()
+        actions = column(self.commands, 3)
+        heading = row(gap=12)
         mark = identify(label(), "startLogo", NAME)
-        mark.setPixmap(host.windowIcon().pixmap(QSize(96, 96), host.devicePixelRatioF()))
-        empty.addWidget(mark, 0, Qt.AlignmentFlag.AlignCenter)
-        empty.addWidget(identify(label(NAME), "productName"), 0, Qt.AlignmentFlag.AlignCenter)
-        hint = label(
-            "Откройте файл или пример на Sakust, чтобы посмотреть листинг и граф.", "muted", wrap=True
-        )
-        hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        empty.addWidget(hint)
-        empty.addStretch()
-        layout.addWidget(self.no_recent, 1)
-        actions = Table(
-            "keyHelp", ["Действие", "Клавиши"], [0, 205], colors={1: BLUE}, monospaced=(1,), sortable=False
-        )
-        actions.set_rows(
-            [
-                ("Открыть файл", "Ctrl+O"),
-                ("Найти текст или байты", "Ctrl+F"),
-                ("Перейти к адресу", "Ctrl+G"),
-                ("Имена и закладки", "F2  /  Ctrl+B"),
-                ("Скрыть или вернуть панели", "F11"),
-                ("Все сочетания клавиш", "F1"),
-            ]
-        )
-        actions.setFixedHeight(145)
-        layout.addWidget(actions)
+        mark.setPixmap(host.windowIcon().pixmap(QSize(56, 56), host.devicePixelRatioF()))
+        heading.addWidget(mark)
+        heading.addWidget(identify(label(NAME), "productName"), 1)
+        actions.addLayout(heading)
+        actions.addSpacing(15)
+        self.open_button = self.command(actions, "Открыть файл…", host.choose_file, "file", "Ctrl+O", "startOpen")
+        self.command(actions, "Добавить папку в проект…", host.project.folder, "open", "Ctrl+Shift+O", "startFolder")
+        self.command(actions, "Сравнить папки", lambda: host.go("folders"), "diff", "Ctrl+Shift+D", "startCompare")
+        self.command(actions, "Открыть снимок…", host.project.load_dialog, "save", "", "startSnapshot")
+        self.example_button = self.command(actions, "Открыть пример", host.open_demo, "code", "", "exampleFile")
+        self.commands.setMinimumWidth(332)
+        content.addStretch(1)
+        content.addWidget(self.commands, 0, Qt.AlignmentFlag.AlignVCenter)
+        self.no_recent = label("Перетащите в окно два файла для сравнения.", "muted", wrap=True)
+        actions.addSpacing(10)
+        actions.addWidget(self.no_recent)
+        self.history_panel = QWidget()
+        history = column(self.history_panel, 8)
+        heading = row()
+        heading.addWidget(label("Недавние файлы", "sub"), 1)
+        self.clear = button("Очистить историю", self.clear_recent, style="flat", name="clearRecent")
+        self.clear.setToolTip("Убрать пути из списка. Файлы останутся на диске.")
+        heading.addWidget(self.clear)
+        history.addLayout(heading)
+        self.recent = Table("recentFiles", ["Файл", "Папка"], [178, 0], colors={0: BLUE, 1: DIM}, sortable=False)
+        self.recent.picked.connect(lambda item: host.open_path(item[2]))
+        self.recent.verticalHeader().setDefaultSectionSize(25)
+        self.recent.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Ignored)
+        self.recent.setTextElideMode(Qt.TextElideMode.ElideMiddle)
+        history.addWidget(self.recent)
+        self.history_panel.setMaximumWidth(830)
+        content.addWidget(self.history_panel, 6, Qt.AlignmentFlag.AlignVCenter)
+        content.addStretch(1)
         self.refresh()
+
+    @staticmethod
+    def command(layout, title, callback, glyph, shortcut, name):
+        action = button(title, callback, glyph, "start", shortcut, name)
+        action.setIconSize(QSize(19, 19))
+        if shortcut:
+            key = label(shortcut, "muted")
+            key.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+            shortcut_row = row(action, 0, 8)
+            shortcut_row.addStretch()
+            shortcut_row.addWidget(key)
+            action.setMinimumWidth(action.sizeHint().width() + key.sizeHint().width() + 28)
+            action.setAccessibleDescription(shortcut)
+        layout.addWidget(action)
+        return action
 
     def clear_recent(self):
         self.host.put_state("recent", [])
         self.refresh()
 
     def refresh(self):
-        paths = self.host.get_state("recent", [])
+        paths = self.host.recent_files()
         self.recent.set_rows([(Path(path).name, str(Path(path).parent), path) for path in paths])
-        self.recent.setVisible(bool(paths))
-        self.clear.setVisible(bool(paths))
+        self.history_panel.setVisible(bool(paths))
+        self.history_panel.setFixedHeight(62 + 25 * len(paths))
         self.no_recent.setVisible(not paths)
 
 
@@ -128,10 +142,18 @@ class Overview(QWidget):
         summary.addLayout(metrics)
         hash_row = row(gap=12)
         hash_row.addWidget(label("SHA-256", "micro"))
-        self.digest = identify(label("", selectable=True), "sha256", "SHA-256")
+        self.digest = identify(QTextEdit(), "sha256", "SHA-256")
+        self.digest.setReadOnly(True)
         self.digest.setFont(mono())
-        self.digest.setMinimumWidth(0)
-        self.digest.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        self.digest.setTabChangesFocus(True)
+        self.digest.setWordWrapMode(QTextOption.WrapMode.WrapAnywhere)
+        self.digest.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.digest.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.digest.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+        self.digest.document().setDocumentMargin(1)
+        self.digest.document().documentLayout().documentSizeChanged.connect(
+            lambda size: self.digest.setFixedHeight(size.toSize().height() + 2 * self.digest.frameWidth())
+        )
         hash_row.addWidget(self.digest, 1)
         hash_row.addWidget(button("", self.copy_hash, "copy", "flat", "Копировать SHA-256", "copyHash"))
         summary.addLayout(hash_row)
@@ -202,7 +224,7 @@ class Overview(QWidget):
         layout.addWidget(self.stack, 3)
 
     def copy_hash(self):
-        QApplication.clipboard().setText(self.digest.text())
+        QApplication.clipboard().setText(self.digest.toPlainText())
         self.host.status("SHA-256 скопирован")
 
     def update_module(self):
@@ -230,7 +252,8 @@ class Overview(QWidget):
             view.setToolTip(value)
         self.metrics[2].setToolTip(f"{number(report['size'])} Б")
         self.metrics[3].setToolTip("Оценка по выборке" if report["sampled"] else "По всем байтам файла")
-        self.digest.setText(report["sha256"])
+        self.digest.setPlainText(report["sha256"])
+        self.digest.setToolTip(report["sha256"])
         self.graph.set_report(report)
         self.end.setText(address(report["size"] - 1))
         items = {}
@@ -370,14 +393,14 @@ class Differences(QWidget):
         self.other = None
         layout = column(self)
         top = row()
-        self.title = label("Сравнение по одинаковым смещениям", "sub", selectable=True, wrap=True)
+        self.title = label("Сравнение файлов", "sub", selectable=True, wrap=True)
         top.addWidget(self.title, 1)
         self.view = combo(["Байты", "Строки"], "diffMode", "Способ сравнения")
         self.view.setFixedWidth(108)
+        self.view.setToolTip("Сравнение строк доступно для текста до 1 МиБ, 10 000 строк и 8 192 знаков в строке.")
         top.addWidget(self.view)
-        top.addWidget(
-            button("Выбрать второй файл…", host.compare_dialog, "diff", "tinted", name="pickSecond")
-        )
+        self.pick = button("Выбрать второй файл…", host.compare_dialog, "diff", "tinted", name="pickSecond")
+        top.addWidget(self.pick)
         layout.addLayout(top)
         self.message = label("", "muted", True, True)
         layout.addWidget(self.message)
@@ -390,7 +413,7 @@ class Differences(QWidget):
             (0, 2, 3),
         )
         table.picked.connect(self.jump)
-        self.listing = FilterTable(table, "Найти смещение или байты в показанных фрагментах")
+        self.listing = FilterTable(table, "Фильтр по смещению или байтам фрагмента")
         self.text_rows = FilterTable(
             Table(
                 "lineDifferences",
@@ -400,7 +423,7 @@ class Differences(QWidget):
                 {0: DIM, 1: BLUE, 2: ACCENT},
                 (0, 1, 3, 4),
             ),
-            "Найти строку, текст или вид изменения",
+            "Фильтр по номеру строки, тексту или изменению",
         )
         self.text_rows.table.picked.connect(self.jump_text)
         self.text_rows.table.extra_actions = [
@@ -412,12 +435,15 @@ class Differences(QWidget):
         self.stack.addWidget(self.text_rows)
         self.view.currentIndexChanged.connect(self.show_mode)
         layout.addWidget(self.stack, 1)
+        layout.setAlignment(Qt.AlignmentFlag.AlignTop)
         self.clear()
 
     def show_mode(self):
         index = self.view.currentIndex()
         self.stack.setCurrentIndex(index)
-        self.search = self.text_rows.search if index else self.listing.search
+        active = self.text_rows if index else self.listing
+        self.search = active.search
+        self.stack.setVisible(bool(active.table.grid.rows))
         text = self.data.get("text") if self.data else None
         self.message.setText(text["summary"] if index and text else self.byte_summary)
 
@@ -429,8 +455,9 @@ class Differences(QWidget):
 
     def clear(self):
         self.data = self.other = None
-        self.title.setText("Сравнение по одинаковым смещениям")
-        self.byte_summary = "Выберите второй файл или перетащите два файла в окно."
+        self.title.setText("Сравнение файлов")
+        self.title.setToolTip("")
+        self.byte_summary = "Можно также перетащить в окно два файла сразу."
         self.view.setCurrentIndex(0)
         self.view.hide()
         self.text_rows.set_rows([])
@@ -447,11 +474,11 @@ class Differences(QWidget):
             self.title.setToolTip(str(second))
             count, changed = result["count"], result["changed"]
             if changed:
-                text = f"Отличающихся байтов {number(changed)}  ·  Диапазонов {number(count)}  ·  До 16 байт в каждой ячейке."
+                text = f"Различающихся байтов — {number(changed)}. Диапазонов — {number(count)}. В каждом видно до 16 байт с каждой стороны."
                 if count > len(result["regions"]):
                     text += " Показаны первые 15 000 диапазонов."
             else:
-                text = "Содержимое файлов совпадает побайтно."
+                text = "Файлы совпадают побайтно."
             self.byte_summary = text
             self.listing.set_rows(result["regions"])
             self.text_rows.set_rows(result.get("text", {}).get("rows", []))

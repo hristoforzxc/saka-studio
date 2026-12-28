@@ -71,7 +71,7 @@ def gui_test(command: list[str], report: Path) -> dict:
     if process.returncode or not result.get("ok"):
         print(f"GUI self-test failed: {result}", flush=True)
         process.check_returncode()
-    require(result["ok"] is True and len(result["checks"]) >= 80, "Incomplete GUI checks")
+    require(result["ok"] is True and len(result["checks"]) >= 88, "Incomplete GUI checks")
     print(f"Passed {len(result['checks'])} GUI checks")
     return result
 
@@ -133,7 +133,7 @@ def build() -> None:
         with binary(sample) as (data, stamp):
             report = analyze(sample, data, stamp)
         require(report["sha256"] == digest(sample), "Unexpected report digest")
-        html = html_report(prepare("demo.exe", report, [], SimpleNamespace(data=None)))
+        html = html_report(prepare(sample.name, report, [], SimpleNamespace(data=None)))
         require(digest(sample).encode() in html, "Missing digest in demo report")
         (work / "demo.html").write_bytes(html)
         results = {

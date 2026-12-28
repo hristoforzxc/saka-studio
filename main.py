@@ -96,9 +96,6 @@ def main():
     window.show()
     if len(sys.argv) > 1:
         window.open_files(sys.argv[1:])
-    elif not window.get_state("seenDemo", False):
-        window.put_state("seenDemo", True)
-        window.open_demo()
     return app.exec()
 
 

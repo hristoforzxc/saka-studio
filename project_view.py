@@ -5,7 +5,7 @@ from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
-from PySide6.QtCore import QSignalBlocker, Qt
+from PySide6.QtCore import QSignalBlocker, Qt, Signal
 from PySide6.QtWidgets import (
     QApplication,
     QFileDialog,
@@ -54,6 +54,8 @@ def squeezed(text, kind="muted"):
 
 
 class ProjectView(QWidget):
+    save_state_changed = Signal()
+
     def __init__(self, host):
         super().__init__()
         self.host = host
@@ -90,10 +92,10 @@ class ProjectView(QWidget):
         top.addWidget(self.summary, 1)
         top.addWidget(button("Открыть снимок…", self.load_dialog, "file", name="projectLoad"))
         self.save_btn = button(
-            "Сохранить…",
+            "Сохранить снимок…",
             self.save_dialog,
             "save",
-            tip="Сохранить локальный или переносимый снимок без содержимого файлов · Ctrl+S",
+            tip="Сохранить список файлов без их содержимого · Ctrl+S",
             name="projectSave",
         )
         top.addWidget(self.save_btn)
@@ -105,7 +107,7 @@ class ProjectView(QWidget):
         find = row(gap=5)
         self.mode = combo(MODES, "projectEncoding", "Кодировка или HEX")
         self.mode.setFixedWidth(115)
-        self.query = field("Точный поиск по содержимому файлов  ·  Ctrl+Shift+F", "projectQuery")
+        self.query = field("Поиск по содержимому файлов", "projectQuery")
         self.query.returnPressed.connect(self.search_project)
         self.scope = combo(
             ["Весь проект", "По фильтру", "Выделенные"], "projectScope", "Область поиска на вкладке «Файлы»"
@@ -135,7 +137,7 @@ class ProjectView(QWidget):
         self.by_copy.setFixedWidth(136)
         self.by_copy.currentIndexChanged.connect(self.filter_files)
         self.pair_btn = button(
-            "Сравнить два", self.compare_pair, "diff", tip="Выделите два файла с Ctrl", name="projectCompare"
+            "Сравнить", self.compare_pair, "diff", tip="Выделите два файла с Ctrl", name="projectCompare"
         )
         self.inventory = self.page(
             "Файлы",
@@ -156,11 +158,12 @@ class ProjectView(QWidget):
             ("Открыть файл", lambda r: self.open_file(r[-1])),
             ("Копировать полный путь", lambda r: QApplication.clipboard().setText(r[-1])),
             ("Копировать SHA-256", lambda r: QApplication.clipboard().setText(r[5])),
-            ("Показать одинаковые", self.same_files),
+            ("Показать файлы с тем же SHA-256", self.same_files),
         ]
         self.inventory.table.selectionModel().selectionChanged.connect(self.selection)
         self.inventory.table.grid.modelReset.connect(self.selection)
         self.hit_label = squeezed("")
+        self.hit_label.setWordWrap(True)
         self.hits = self.page(
             "Совпадения",
             Table(
@@ -191,6 +194,7 @@ class ProjectView(QWidget):
         )
         self.delta.table.picked.connect(self.open_change)
         self.delta_label = squeezed("")
+        self.delta_label.setWordWrap(True)
         self.delta.layout().insertWidget(0, self.delta_label)
         self.remove_btn = button(
             "Убрать из проекта",
@@ -228,8 +232,12 @@ class ProjectView(QWidget):
         for i, (page, title) in enumerate(
             zip(self.pages(), ("Файлы", "Совпадения", "Изменения", "Источники", "Журнал"))
         ):
-            n = len(page.table.grid.rows)
+            n = len(self.files) if page is self.inventory else len(page.table.grid.rows)
             self.tabs.setTabText(i, f"{title}  {number(n)}" if n else title)
+            shown = len(page.table.grid.order)
+            page.count.setVisible(shown != n)
+            if shown != n:
+                page.count.setText(f"{number(shown)} из {number(n)}")
         self.export_btn.setEnabled(bool(self.tabs.currentWidget().table.grid.order))
 
     def selection(self):
@@ -263,7 +271,7 @@ class ProjectView(QWidget):
         try:
             paths = [str(p) for p in dict.fromkeys(local_path(p) for p in paths)]
             if len(paths) > MAX_SOURCES:
-                raise ValueError("Можно выбрать до 5 000 источников.")
+                raise ValueError(f"Можно выбрать до {number(MAX_SOURCES)} источников.")
         except (OSError, ValueError) as exc:
             self.host.alert(str(exc))
             return
@@ -273,7 +281,7 @@ class ProjectView(QWidget):
 
         def ready(result):
             if self.paths and not result["files"] and (result["errors"] or result["truncated"]):
-                errors = result["errors"] or ["Обход источников остановлен по достижении лимита."]
+                errors = result["errors"] or ["Достигнут лимит чтения проекта."]
                 self.log.set_rows([(s,) for s in self.issues + errors])
                 self.tabs.setCurrentWidget(self.log)
                 self.notice("Не удалось обновить проект. Предыдущий список сохранён.")
@@ -293,7 +301,9 @@ class ProjectView(QWidget):
                 if self.delta.table.grid.rows:
                     self.tabs.setCurrentWidget(self.delta)
 
-        self.host.job.start("Чтение проекта и SHA-256", {"mode": "project_scan", "paths": paths}, ready, 1800)
+        self.host.job.start(
+            "Чтение файлов и расчёт SHA-256", {"mode": "project_scan", "paths": paths}, ready, 1800
+        )
 
     def clear(self):
         if self.host.job.process is not None:
@@ -319,17 +329,18 @@ class ProjectView(QWidget):
             self.base = None
         size = sum(f["size"] for f in files)
         duplicates = sum(count - 1 for count in self.copies.values())
-        caption = (
-            f"Файлы  {number(len(files))}   ·   {human(size)}   ·   Дубликаты  {number(duplicates)}"
-            if paths
-            else "Проект не открыт"
-        )
+        caption = human(size) if files else ""
+        if paths and not files:
+            caption = "Нет файлов"
+        if duplicates:
+            caption += f"   ·   Дубликатов {number(duplicates)}"
         self.summary.setText(caption)
-        self.summary.setToolTip(caption)
+        self.summary.setToolTip(caption + (" (без первой копии каждой группы)" if duplicates else ""))
         self.update_btn.setEnabled(bool(paths))
         self.reset_btn.setEnabled(bool(paths))
         self.remove_btn.setEnabled(bool(paths))
         self.save_btn.setEnabled(bool(paths))
+        self.save_state_changed.emit()
         self.find_btn.setEnabled(bool(files))
         self.diff_btn.setEnabled(bool(paths))
         with QSignalBlocker(self.by_kind), QSignalBlocker(self.by_copy):
@@ -342,10 +353,10 @@ class ProjectView(QWidget):
         self.filter_files()
         self.sources.set_rows([(p,) for p in paths])
         self.hits.set_rows([])
-        self.hit_label.setText("Введите текст или байты в строке поиска и нажмите Enter.")
+        self.hit_label.setText("Введите текст или байты и нажмите Enter." if files else "")
         self.delta.set_rows([])
         self.delta_label.setText(
-            "Нажмите F5 для сравнения с текущим состоянием файлов или выберите сохранённый снимок."
+            "Нажмите F5, чтобы сверить список с диском, или выберите снимок." if paths else ""
         )
         self.log.set_rows([(s,) for s in self.issues])
         self.tabs.setCurrentWidget(self.log if self.issues and not files else self.inventory)
@@ -353,14 +364,15 @@ class ProjectView(QWidget):
 
     def notice(self, extra=""):
         if not self.paths:
-            text = "Добавьте папку или несколько файлов. Проект читает файлы с диска, оригиналы остаются без изменений."
+            text = "Добавьте файлы или откройте снимок. Папку можно перетащить в окно."
         elif self.partial:
-            text = "Неполный список. Проверьте журнал перед сохранением снимка или сравнением."
+            text = "Список неполный. Перед сохранением или сравнением проверьте вкладку «Журнал»."
         elif self.source_file:
-            text = f"Снимок {Path(self.source_file).name}   ·   F5 перечитает источники с диска."
+            text = f"Снимок «{Path(self.source_file).name}». Нажмите F5, чтобы обновить список с диска."
         else:
-            text = "Enter открывает файл или найденные байты. Для сравнения выделите два файла с Ctrl."
+            text = ""
         self.footer.setText(extra or text)
+        self.footer.setVisible(bool(extra or text))
 
     def filter_files(self):
         copy_mode, kind = self.by_copy.currentIndex(), self.by_kind.currentText()
@@ -393,7 +405,7 @@ class ProjectView(QWidget):
     def remove_sources(self):
         chosen = {r[0] for r in self.selected(self.sources.table)}
         if not chosen:
-            self.host.status("Выберите источники для исключения из проекта")
+            self.host.status("Выберите папки или файлы, которые хотите убрать из проекта")
             return
         paths = [p for p in self.paths if p not in chosen]
         if paths:
@@ -402,6 +414,9 @@ class ProjectView(QWidget):
             self.clear()
 
     def search_project(self):
+        if not self.files:
+            self.host.alert("В проекте нет файлов. Добавьте папку или выберите файлы.")
+            return
         mode, query = self.mode.currentText(), self.query.text()
         try:
             search_bytes(query, mode)
@@ -417,7 +432,11 @@ class ProjectView(QWidget):
             rows = self.selected(table) if scope == 2 else [table.grid.rows[i] for i in table.grid.order]
             files = [self.index[r[-1]] for r in rows]
         if not files:
-            self.host.alert("В выбранной области нет файлов. Проверьте фильтр и выделение.")
+            self.host.alert(
+                "На вкладке «Файлы» выделите строки для поиска."
+                if scope == 2
+                else "Фильтр исключил все файлы. Измените его или выберите «Весь проект»."
+            )
             return
 
         def ready(result):
@@ -425,12 +444,15 @@ class ProjectView(QWidget):
             self.hits.set_rows(
                 [(Path(h["path"]).name, h["offset"], h["length"], h["preview"], h["path"]) for h in hits]
             )
-            details = f"{mode}   ·   {query[:80]}   ·   файлов в области поиска {number(len(files))}   ·   совпадений {number(len(hits))}"
+            excerpt = query[:80] + ("…" if len(query) > 80 else "")
+            details = f"«{excerpt}» ({mode})   ·   Файлов в выборке {number(len(files))}"
+            if not hits and not (result["errors"] or result["truncated"] or self.partial):
+                details += "   ·   Совпадений нет"
             self.hit_label.setText(details)
             self.log.set_rows([(s,) for s in self.issues + result["errors"]])
             self.tabs.setCurrentWidget(self.hits)
             self.notice(
-                "Результаты неполные. Откройте журнал для подробностей."
+                "Поиск выполнен частично. Проверьте вкладку «Журнал»."
                 if result["errors"] or result["truncated"]
                 else ""
             )
@@ -462,7 +484,7 @@ class ProjectView(QWidget):
         if item[1] in self.index:
             self.open_file(item[1])
         else:
-            self.host.status("Путь отсутствует в текущем списке файлов")
+            self.host.status("Этого файла нет в текущем списке")
 
     def compare_pair(self):
         rows = self.selected(self.inventory.table)
@@ -503,9 +525,8 @@ class ProjectView(QWidget):
         self.delta.set_rows(rows)
         if partial:
             caption = f"Неполное сравнение   ·   {caption}"
-        self.delta_label.setText(
-            f"{caption}   →   текущий список   ·   изменений {number(len(rows))}   ·   без изменений {number(len(diff) - len(rows))}"
-        )
+        result = f"Без изменений {number(len(diff) - len(rows))}" if rows or partial else "Изменений нет"
+        self.delta_label.setText(f"{caption}   →   текущий список   ·   {result}")
 
     def diff_dialog(self):
         path, _ = QFileDialog.getOpenFileName(self, "Выберите более ранний снимок", "", PROJECT_FILTER)

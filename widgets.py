@@ -278,10 +278,11 @@ def button(text, callback=None, glyph="", style="", tip="", name=""):
     control.setCursor(Qt.CursorShape.PointingHandCursor)
     control.setAutoDefault(False)
     if name:
-        identify(control, name, text or tip)
+        identify(control, name)
     if tip:
         control.setToolTip(tip)
     if not text:
+        control.setAccessibleName(tip)
         control.setFixedWidth(26)
     if callback is not None:
         control.clicked.connect(callback)
@@ -322,19 +323,35 @@ class Rows(QAbstractTableModel):
                     self.order.append(index)
         else:
             self.order = list(range(len(self.rows)))
+        self.sort_rows(self.order)
+        self.endResetModel()
+
+    def sort_rows(self, indices):
         if self.sort_col >= 0:
 
             def key(idx):
                 value = self.rows[idx][self.sort_col]
                 return value.casefold() if isinstance(value, str) else value
 
-            self.order.sort(key=key, reverse=self.reverse)
-        self.endResetModel()
+            indices.sort(key=key, reverse=self.reverse)
 
     def sort(self, column: int, order: Qt.SortOrder = Qt.SortOrder.AscendingOrder) -> None:
         self.sort_col = column
         self.reverse = order == Qt.SortOrder.DescendingOrder
-        self.refresh()
+        # Start in source order so ties and clearing the sort restore the original order.
+        reordered = sorted(self.order)
+        self.sort_rows(reordered)
+        if reordered == self.order:
+            return
+        self.layoutAboutToBeChanged.emit()
+        before = self.persistentIndexList()
+        original = self.order
+        self.order = reordered
+        if before:
+            positions = {source: row for row, source in enumerate(reordered)}
+            after = [self.index(positions[original[idx.row()]], idx.column()) for idx in before]
+            self.changePersistentIndexList(before, after)
+        self.layoutChanged.emit()
 
     def rowCount(self, parent=None):
         return 0 if parent and parent.isValid() else len(self.order)
@@ -500,6 +517,9 @@ class FilterTable(QWidget):
 
     def refresh_count(self):
         shown, total = len(self.table.grid.order), len(self.table.grid.rows)
+        if not shown and total and self.table.grid.query:
+            self.count.setText("Нет совпадений")
+            return
         self.count.setText(number(shown) if shown == total else f"{number(shown)} из {number(total)}")
 
     def set_rows(self, rows):

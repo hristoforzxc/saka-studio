@@ -7,12 +7,13 @@ import tempfile
 from collections import deque
 from pathlib import Path
 
-from PySide6.QtCore import QFile, QSettings, QStandardPaths, QTimer
+from PySide6.QtCore import QFile, QSettings, QStandardPaths, Qt, QTimer
 from PySide6.QtWidgets import (
     QApplication,
     QDialog,
     QFileDialog,
     QInputDialog,
+    QVBoxLayout,
 )
 
 from analysis import ARCHITECTURES, MIB, address, human, to_va
@@ -95,6 +96,9 @@ class Studio(Workbench):
         self.buttons = {}
         self.pages = {}
         self.build_ui()
+        self.project.save_state_changed.connect(self.update_save)
+        self.folders.save_state_changed.connect(self.update_save)
+        self.modules.stack.currentChanged.connect(self.module_hint)
         self.job.progress.connect(self.activity.setText)
         self.update_paths()
         self.enable_pages()
@@ -108,9 +112,22 @@ class Studio(Workbench):
     def get_state(self, key, default):
         try:
             result = json.loads(str(self.settings.value(key, "null")))
-            return result if isinstance(result, type(default)) else default
-        except (ValueError, TypeError):
+            if not isinstance(result, type(default)):
+                return default
+            if key in ("detected", "overrides", "programs"):
+                return {name: path for name, path in result.items() if self.valid_path(path)}
+            if key == "favorites":
+                return [name for name in result if isinstance(name, str)]
+            return result
+        except (ValueError, TypeError, RecursionError):
             return default
+
+    @staticmethod
+    def valid_path(path):
+        return isinstance(path, str) and bool(path.strip()) and chr(0) not in path
+
+    def recent_files(self):
+        return [path for path in self.get_state("recent", []) if self.valid_path(path)][:12]
 
     def put_state(self, key, value):
         self.settings.setValue(key, json.dumps(value, ensure_ascii=False))
@@ -193,15 +210,25 @@ class Studio(Workbench):
             [button("Открыть внутри", self.open_selected, "open", "tinted", name="openMember")],
         )
         self.diff = Differences(self)
+        self.edit_bookmark = button("Изменить", self.edit_note, name="editNote")
+        self.delete_bookmark = button("Удалить", self.remove_note, name="removeNote")
         self.notes = FilterTable(
             Table("bookmarks", ["Смещение", "Заметка"], [138, 0], {0: address}, {0: BLUE}, (0,)),
             "Фильтр закладок",
             [
                 button("Добавить", self.bookmark, "add", "tinted", name="addNote"),
-                button("Изменить", self.edit_note, name="editNote"),
-                button("Удалить", self.remove_note, name="removeNote"),
+                self.edit_bookmark,
+                self.delete_bookmark,
             ],
         )
+        self.notes_empty = label("Закладок нет", "muted")
+        self.notes.top.insertWidget(0, self.notes_empty, 1)
+        note_layout = self.notes.layout()
+        if isinstance(note_layout, QVBoxLayout):
+            note_layout.addStretch(0)
+        self.notes.table.grid.modelReset.connect(self.update_note_actions)
+        self.notes.table.selectionModel().selectionChanged.connect(self.update_note_actions)
+        self.update_note_actions()
         self.modules: ModulePage = ModulePage(self)
         self.catalog = CatalogPage(self)
         self.settings_page = SettingsPage(self)
@@ -253,7 +280,6 @@ class Studio(Workbench):
                     self.home.recent,
                     self.modules.available,
                 )
-                and table.objectName() != "keyHelp"
                 and not self.project.isAncestorOf(table)
                 and not self.folders.isAncestorOf(table)
             ):
@@ -349,7 +375,6 @@ class Studio(Workbench):
         self.activity.setVisible(bool(text))
         if text:
             self.outputs.log(text)
-        if text:
             self.notice.hide()
 
     def status(self, text):
@@ -363,7 +388,9 @@ class Studio(Workbench):
             self.code.show_info()
         self.outputs.log(message)
         self.full_error = message
-        self.error.setText(message.split("\n")[0][:320])
+        summary = message.splitlines()[0] or "Не удалось завершить операцию."
+        width = max(200, self.width() - 250)
+        self.error.setText(self.error.fontMetrics().elidedText(summary, Qt.TextElideMode.ElideMiddle, width))
         self.more.setVisible(self.error.text() != message)
         self.notice.show()
         self.status("Операция не завершена")
@@ -456,6 +483,34 @@ class Studio(Workbench):
         self.cursor_at(pos)
         self.switch(page, length)
 
+    def update_save(self):
+        if self.current == "project":
+            title, enabled = "Сохранить снимок…", bool(self.project.paths)
+            hint = "Ctrl+Shift+O   Добавить папку"
+            if enabled:
+                hint += "    ·    Ctrl+Shift+F   Поиск по проекту    ·    F5   Обновить"
+            self.status(hint)
+        elif self.current == "folders":
+            title, enabled = "Сохранить сравнение папок…", self.folders.result is not None
+            if enabled:
+                self.status("Ctrl+F   Фильтр    ·    Enter   Открыть файлы    ·    F5   Повторить    ·    Ctrl+S   Экспорт")
+            else:
+                self.status("Enter или F5   Сравнить папки")
+        else:
+            title, enabled = "Сохранить отчёт HTML…", bool(self.report)
+        self.save_action.setEnabled(enabled)
+        self.save_action.setText(title)
+        self.save_action.setToolTip(title + "  ·  Ctrl+S")
+
+    def module_hint(self):
+        if self.current == "modules":
+            if self.modules.stack.currentIndex() == 1:
+                self.status("Ctrl+F   Найти в результате")
+            elif self.report:
+                self.status("Ctrl+F   Поиск по каталогу")
+            else:
+                self.status("Ctrl+O   Открыть файл")
+
     def switch(self, page, length=1):
         self.notice.hide()
         if page != "clr":
@@ -463,9 +518,7 @@ class Studio(Workbench):
         self.current = page
         self.display_page(page)
         hints = {
-            "home": "Ctrl+O   Открыть файл",
-            "project": "Ctrl+Shift+O   Папка    ·    Ctrl+Shift+F   Поиск по проекту    ·    F5   Обновить",
-            "folders": "Ctrl+F   Фильтр    ·    Enter   Открыть файлы    ·    F5   Повторить    ·    Ctrl+S   Экспорт",
+            "home": "F1   Горячие клавиши",
             "data_view": "Ctrl+F   Фильтр    ·    Enter   Показать байты строки или значения",
             "overview": "Щелчок по графику открывает байты в выбранной области",
             "hex": "Shift + стрелки   Выделить    ·    Ctrl+C   Скопировать    ·    Ctrl+G   К адресу",
@@ -477,16 +530,15 @@ class Studio(Workbench):
             "resources": "Enter   Открыть байты ресурса",
             "archive": "Enter   Разобрать выбранный файл",
             "notes": "Ctrl+B   Закладка по текущему смещению",
-            "diff": "Enter   Показать диапазон в первом файле",
+            "diff": "Ctrl+D   Выбрать второй файл" if not self.diff.data else "Ctrl+D   Сравнить с другим файлом",
             "catalog": "Ctrl+F   Поиск по каталогу",
-            "settings": "Пути сохраняются для текущего пользователя",
-            "modules": "Результаты доступны в списке модулей",
+            "settings": "Enter   Указать путь",
         }
-        self.status(hints[page])
-        save_titles = {"project": "Сохранить снимок…", "folders": "Сохранить сравнение папок…"}
-        self.save_action.setEnabled(page in save_titles or bool(self.report))
-        self.save_action.setText(save_titles.get(page, "Сохранить отчёт HTML…"))
-        self.save_action.setToolTip(self.save_action.text() + "  ·  Ctrl+S")
+        if page == "modules":
+            self.module_hint()
+        elif page in hints:
+            self.status(hints[page])
+        self.update_save()
         if page == "hex" and self.outputs.currentIndex() == 0:
             self.outputs.setCurrentIndex(1 if self.outputs.refs.grid.rows else 2)
             self.outputs.auto_tab = True
@@ -505,6 +557,7 @@ class Studio(Workbench):
             self.catalog.search.setFocus()
         elif page == "home":
             self.home.refresh()
+            self.home.open_button.setFocus()
 
     def goto_symbol(self, entry):
         page = (
@@ -564,8 +617,18 @@ class Studio(Workbench):
         if self.current == "code":
             self.code.open_search()
             return
-        if self.current == "modules" and self.modules.stack.currentIndex() == 1:
-            editor = self.modules.find_text
+        if self.current == "modules":
+            if self.modules.stack.currentIndex() == 1:
+                editor = self.modules.find_text
+            else:
+                self.go("catalog")
+                editor = self.catalog.search
+        elif self.current == "diff" and self.diff.stack.isHidden():
+            self.diff.pick.setFocus()
+            return
+        elif self.current == "notes" and not self.notes_data:
+            self.status("Ctrl+B   Добавить первую закладку")
+            return
         elif self.current == "settings":
             editor = self.settings_page.listing.search
         elif hasattr(page, "search") and not callable(page.search):
@@ -593,7 +656,7 @@ class Studio(Workbench):
     def choose_file(self):
         files, _ = QFileDialog.getOpenFileNames(
             self,
-            "Один файл для просмотра, два для сравнения или несколько для проекта",
+            "Открыть файл или выбрать два для сравнения",
             "",
             "Все файлы (*);;Программы и библиотеки (*.exe *.dll *.sys *.elf *.so *.dylib);;Байткод и архивы (*.class *.jar *.apk *.dex *.aab *.wasm *.zip)",
         )
@@ -650,8 +713,8 @@ class Studio(Workbench):
                 if path != DEMO:
                     recent = [
                         item
-                        for item in self.get_state("recent", [])
-                        if isinstance(item, str) and item.casefold() != str(path).casefold()
+                        for item in self.recent_files()
+                        if item.casefold() != str(path).casefold()
                     ]
                     self.put_state("recent", [str(path), *recent[:11]])
             self.parents = parents or []
@@ -934,6 +997,16 @@ class Studio(Workbench):
         if self.report:
             self.save_bytes(Path(self.display_name).name + ".annotations.json", self.annotation_bytes())
 
+    def update_note_actions(self):
+        has_notes = bool(self.notes.table.grid.rows)
+        self.notes_empty.setVisible(not has_notes)
+        for control in (self.notes.search, self.notes.count, self.notes.table):
+            control.setVisible(has_notes)
+        selected = self.notes.table.selectionModel().hasSelection()
+        for action in (self.edit_bookmark, self.delete_bookmark):
+            action.setVisible(has_notes)
+            action.setEnabled(selected)
+
     def edit_note(self):
         item = self.notes.table.current()
         if item:
@@ -954,7 +1027,10 @@ class Studio(Workbench):
     def fill_exports(self):
         menu = self.export_actions
         menu.clear()
-        menu.addAction("Отчёт HTML…\tCtrl+S", lambda: self.export_report("html"))
+        html_title = "Отчёт HTML…"
+        if self.current not in ("project", "folders"):
+            html_title += "\tCtrl+S"
+        menu.addAction(html_title, lambda: self.export_report("html"))
         menu.addAction("Данные анализа JSON…", lambda: self.export_report("json"))
         menu.addAction("Имена и закладки JSON…", self.export_annotations)
         tables = [

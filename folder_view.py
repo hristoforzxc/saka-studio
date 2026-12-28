@@ -4,6 +4,7 @@ import json
 from collections import Counter
 from pathlib import Path
 
+from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QFileDialog, QWidget
 
 from analysis import human
@@ -40,14 +41,15 @@ def file_size(value):
 
 
 class FolderView(QWidget):
+    save_state_changed = Signal()
+
     def __init__(self, host):
         super().__init__()
         self.host = host
         self.result = self.roots = None
         layout = column(self, 7, 8)
         top = row(gap=6)
-        top.addWidget(label("Сравнение папок", "sub"))
-        self.summary = squeezed("")
+        self.summary = squeezed("", "sub")
         top.addWidget(self.summary, 1)
         top.addWidget(button("Поменять местами", self.swap, tip="Поменять исходную и новую папки местами"))
         self.run_btn = button(
@@ -59,7 +61,7 @@ class FolderView(QWidget):
         self.right = self.path_field(layout, "Стало", "Новая папка", "folderRight")
         self.message = label("", "muted", True, True)
         layout.addWidget(self.message)
-        self.issues = button("Пропуски", self.show_errors, "file", tip="Показать ошибки обхода")
+        self.issues = button("Пропуски", self.show_errors, "file", tip="Показать ошибки чтения")
         self.kind = combo(["Все изменения", *TYPES.values()], "folderKind", "Тип изменения")
         self.kind.setFixedWidth(175)
         self.kind.currentIndexChanged.connect(self.filter_status)
@@ -76,18 +78,20 @@ class FolderView(QWidget):
         self.table.extra_actions = [("Открыть файлы", self.open_row)]
         self.listing = FilterTable(
             self.table,
-            "Фильтр по текущему или прежнему пути  ·  Ctrl+F",
+            "Фильтр по текущему или прежнему пути",
             [self.kind, self.issues, self.export_btn],
         )
         layout.addWidget(self.listing, 1)
+        layout.addStretch(0)
         self.reset()
 
     def path_field(self, layout, title, hint, name):
         line = row(gap=6)
         caption = label(title, "muted")
-        caption.setFixedWidth(52)
+        caption.setFixedWidth(max(caption.fontMetrics().horizontalAdvance(s) for s in ("Было", "Стало")) + 8)
         line.addWidget(caption)
         editor = field(hint, name)
+        caption.setBuddy(editor)
         editor.returnPressed.connect(self.compare)
         editor.textChanged.connect(self.reset)
         line.addWidget(editor, 1)
@@ -97,18 +101,27 @@ class FolderView(QWidget):
             if path:
                 editor.setText(path)
 
-        line.addWidget(button("Обзор…", browse, "open", tip=hint))
+        chooser = button("Обзор…", browse, "open", tip=hint, name=name + "Browse")
+        chooser.setAccessibleName(f"Обзор. {hint}")
+        line.addWidget(chooser)
         layout.addLayout(line)
         return editor
 
     def reset(self):
         self.roots = self.result = None
-        self.summary.setText("")
+        self.summary.setText("Сравнение папок")
         self.summary.setToolTip("")
-        self.message.setText(
-            "Выберите две папки или перетащите их сюда. Сравнение учитывает путь и содержимое файлов."
-        )
+        if not self.left.text() and not self.right.text():
+            self.message.setText("Перетащите сюда две папки или выберите их кнопками «Обзор…».")
+        elif not self.left.text():
+            self.message.setText("Укажите исходную папку в поле «Было».")
+        elif not self.right.text():
+            self.message.setText("Укажите новую папку в поле «Стало».")
+        else:
+            self.message.setText("Сравниваются относительные пути и содержимое файлов.")
         self.export_btn.setEnabled(False)
+        self.listing.hide()
+        self.save_state_changed.emit()
         self.issues.hide()
         self.kind.setCurrentIndex(0)
         self.listing.set_rows([])
@@ -121,13 +134,18 @@ class FolderView(QWidget):
         self.set_paths(self.right.text(), self.left.text())
 
     def focus_filter(self):
-        self.listing.search.setFocus()
-        self.listing.search.selectAll()
+        if self.result is None:
+            editor = self.right if self.left.text() else self.left
+        else:
+            editor = self.listing.search
+        editor.setFocus()
+        editor.selectAll()
 
     def compare(self):
         inputs = self.left.text(), self.right.text()
         if not all(inputs):
-            self.host.alert("Укажите обе папки для сравнения.")
+            self.host.alert(self.message.text())
+            (self.left if not inputs[0] else self.right).setFocus()
             return
         try:
             roots = tuple(local_path(value) for value in inputs)
@@ -141,14 +159,23 @@ class FolderView(QWidget):
             self.roots, self.result = roots, result
             before = f"{number(result['left_count'])} ({human(result['left_bytes'])})"
             after = f"{number(result['right_count'])} ({human(result['right_bytes'])})"
-            self.summary.setText(f"Файлы   {before}   →   {after}")
+            self.summary.setText(f"Файлов   {before}   →   {after}")
             self.summary.setToolTip(self.summary.text())
             counts = Counter(item["status"] for item in result["changes"])
-            text = "    ·    ".join(f"{title}  {number(counts[key])}" for key, title in TYPES.items())
-            text += f"    ·    Без изменений  {number(result['unchanged'])}"
-            self.message.setText(PARTIAL_WARNING if result["partial"] else text)
+            if result["partial"]:
+                text = PARTIAL_WARNING
+            elif not counts:
+                text = "Изменений нет." if result["unchanged"] else "В обеих папках нет файлов."
+            else:
+                parts = [f"{title}  {number(counts[key])}" for key, title in TYPES.items() if counts[key]]
+                if result["unchanged"]:
+                    parts.append(f"Без изменений  {number(result['unchanged'])}")
+                text = "    ·    ".join(parts)
+            self.message.setText(text)
             self.issues.setVisible(bool(result["errors"]))
             self.export_btn.setEnabled(True)
+            self.listing.show()
+            self.save_state_changed.emit()
             self.filter_status()
 
         self.host.job.start(
@@ -215,8 +242,10 @@ class FolderView(QWidget):
             if doc["partial"]:
                 doc["warning"] = PARTIAL_WARNING
             data = json.dumps(doc, ensure_ascii=False, indent=2).encode("utf-8")
+        elif self.result["partial"]:
+            raise ValueError("Неполный отчёт можно сохранить только в JSON.")
         else:
-            raise ValueError("Используйте JSON для неполного результата или JSON и CSV для полного.")
+            raise ValueError("Укажите расширение .json или .csv.")
         self.host.project.write(target, data)
 
     def export(self):

@@ -123,7 +123,7 @@ class ModulePage(QWidget):
         self.hint = label("", "muted", wrap=True)
         listing.addWidget(self.hint)
         self.available = Table(
-            "availableModules", ["Модуль", "Результат", "Для этого файла"], [165, 0, 182], colors={0: ACCENT}
+            "availableModules", ["Модуль", "Назначение", "Для этого файла"], [165, 0, 182], colors={0: ACCENT}
         )
         self.available.picked.connect(lambda entry: self.choose(entry[0], run=True))
         self.available.selected.connect(self.pick_available)
@@ -198,14 +198,13 @@ class ModulePage(QWidget):
         self.available.set_rows(
             [(n, MODULES[n].summary, "Подходит" if n in self.matches else "—") for n in ordered]
         )
-        if not self.host.report:
-            self.hint.setText("Откройте файл, чтобы запустить анализ.")
-        elif not ordered:
-            self.hint.setText("Укажите путь к установленному инструменту в настройках модулей.")
+        self.available.setColumnHidden(2, not self.host.report)
+        if not ordered:
+            self.hint.setText("Укажите путь к программе в настройках модулей.")
+        elif not self.host.report:
+            self.hint.setText("Откройте файл, чтобы запустить модуль.")
         else:
-            self.hint.setText(
-                "Двойной щелчок запускает модуль. Полученные результаты доступны до закрытия файла."
-            )
+            self.hint.setText("Двойной щелчок запускает модуль. Результат хранится до закрытия файла.")
         self.show_result()
 
     def choose(self, name, run=False):
@@ -241,7 +240,7 @@ class ModulePage(QWidget):
         name = self.choice.currentText()
         self.active_name = name
         self.run_button.setEnabled(bool(self.host.report and name and ready(self.host.paths, name)))
-        self.description.setText(MODULES[name].summary if name else "Настройте расположение модулей")
+        self.description.setText(MODULES[name].summary if name and name in self.results else "")
         result = self.results.get(name)
         self.stack.setCurrentIndex(int(result is not None))
         self.run_button.setText("Обновить" if result else "Запустить")
@@ -307,26 +306,31 @@ class SettingsPage(QWidget):
         self.listing = FilterTable(
             table,
             "Путь или название модуля",
-            [button("Найти автоматически", host.discover, name="discoverModules")],
+            [button("Найти модули", host.discover, name="discoverModules")],
         )
         layout.addWidget(self.listing, 1)
         table.picked.connect(lambda item: self.choose_file())
-        table.selected.connect(self.describe)
+        table.selectionModel().currentRowChanged.connect(self.describe)
+        table.grid.modelReset.connect(self.describe)
         self.note = label("", "muted", selectable=True, wrap=True)
         layout.addWidget(self.note)
         actions = row()
-        actions.addWidget(button("Указать путь…", self.choose_file, "open", "primary", name="setModule"))
-        actions.addWidget(button("Вернуть автоопределение", self.reset, name="resetModule"))
+        self.set_path = button("Указать путь…", self.choose_file, "open", "primary", name="setModule")
+        self.reset_path = button(
+            "Сбросить путь", self.reset, tip="Использовать путь, найденный автоматически", name="resetModule"
+        )
+        actions.addWidget(self.set_path)
+        actions.addWidget(self.reset_path)
         actions.addStretch()
         self.go = button("Открыть модуль", self.open_module, "modules", name="showModule")
         actions.addWidget(self.go)
         layout.addLayout(actions)
+        self.describe()
 
     def refresh(self):
         paths = self.host.paths
         selected = self.listing.table.current()
         self.status.setText(
-            f"Доступно модулей {sum(ready(paths, n) for n in MODULES)} из {len(MODULES)}. "
             "Ghidra, JADX и Apktool используют Java. Двойной щелчок меняет путь."
         )
         rows = []
@@ -340,20 +344,31 @@ class SettingsPage(QWidget):
                 state = "Вручную" if name in self.host.overrides else "Автоматически"
             rows.append((name, state, str(path or self.host.overrides.get(name, FILES[name]))))
         self.listing.table.set_rows(rows)
-        self.focus_name(selected[0] if selected else "Ghidra")
+        self.select_name(selected[0] if selected else "Ghidra")
 
     def focus_name(self, name):
-        grid = self.listing.table.grid
         self.listing.search.clear()
         self.listing.apply_filter()
+        self.select_name(name)
+
+    def select_name(self, name):
+        grid = self.listing.table.grid
         for i, idx in enumerate(grid.order):
             if grid.rows[idx][0] == name:
                 self.listing.table.selectRow(i)
                 self.listing.table.scrollTo(grid.index(i, 0))
                 break
 
-    def describe(self, item):
+    def describe(self):
+        item = self.listing.table.current()
+        self.set_path.setEnabled(bool(item))
+        if not item:
+            self.reset_path.setEnabled(False)
+            self.go.setEnabled(False)
+            self.note.clear()
+            return
         name = item[0]
+        self.reset_path.setEnabled(name in self.host.overrides)
         self.go.setEnabled(name in MODULES and ready(self.host.paths, name))
         desc = MODULES[name].summary if name in MODULES else "Среда Java из установленного JDK"
         filename = "radare2.exe или rabin2.exe" if name == "radare2" else FILES[name]
@@ -545,7 +560,7 @@ class CatalogPage(QWidget):
         name, _, _, description, group, url, notice = row_value[4]
         self.title.setText(name + "   ·   " + group)
         self.summary.setText(description + ("  " + notice if notice else ""))
-        self.star.setText("Из избранного" if name in self.favorites else "В избранное")
+        self.star.setText("Убрать из избранного" if name in self.favorites else "В избранное")
         self.web.setToolTip(url)
         custom = name not in MODULES and name not in BUILTINS
         self.assign.setVisible(custom)
@@ -565,18 +580,27 @@ class CatalogPage(QWidget):
         )
 
     def favorite(self):
-        name = self.table.current()[4][0]
+        current = self.table.current()
+        if not current:
+            return
+        name = current[4][0]
         self.favorites.symmetric_difference_update({name})
         self.host.put_state("favorites", sorted(self.favorites))
         self.refresh()
 
     def website(self):
-        url = QUrl(self.table.current()[4][5])
+        current = self.table.current()
+        if not current:
+            return
+        url = QUrl(current[4][5])
         if url.scheme() not in ("http", "https") or not QDesktopServices.openUrl(url):
             self.host.alert("Не удалось открыть страницу проекта.")
 
     def bind(self):
-        name = self.table.current()[4][0]
+        current = self.table.current()
+        if not current:
+            return
+        name = current[4][0]
         path, _ = QFileDialog.getOpenFileName(
             self, f"Локальная программа для {name}", "", "Программа (*.exe)"
         )
@@ -586,7 +610,10 @@ class CatalogPage(QWidget):
             self.refresh()
 
     def unbind(self):
-        self.links.pop(self.table.current()[4][0], None)
+        current = self.table.current()
+        if not current:
+            return
+        self.links.pop(current[4][0], None)
         self.host.put_state("programs", self.links)
         self.refresh()
 

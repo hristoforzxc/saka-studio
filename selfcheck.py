@@ -80,6 +80,15 @@ def run(app, output=None):
                     and w.home.no_recent.isVisible(),
                     "product name and icon",
                 )
+                verify(
+                    w.current == "home" and not w.report and not w.toolbar.isVisible()
+                    and not w.save_action.isEnabled(),
+                    "start without a document",
+                )
+                w.go("folders")
+                verify(not w.save_action.isEnabled() and w.folders.listing.isHidden(), "no empty export")
+                w.history(-1)
+                verify(w.current == "home" and w.home.open_button.isVisible(), "back to start")
                 previous = work / "NEON Studio" / "studio.ini"
                 previous.parent.mkdir()
                 previous.write_bytes(b"[General]\nseenDemo=true\n")
@@ -92,7 +101,7 @@ def run(app, output=None):
                     and copied.read_bytes() != previous.read_bytes(),
                     "preserve previous profile",
                 )
-                w.open_demo()
+                w.home.example_button.click()
                 wait()
                 verify(w.windowTitle().endswith(" — " + NAME), "document title")
                 report = w.report
@@ -106,6 +115,11 @@ def run(app, output=None):
                 )
                 verify(w.current == "code" and w.code.raw_rows and report["engine"] == "Sakust", "open demo")
                 verify(report["sha256"] == hashlib.sha256(DEMO.read_bytes()).hexdigest(), "SHA-256")
+                verify(
+                    w.display_name == DEMO.name and w.overview.digest.toPlainText() == report["sha256"]
+                    and not w.home.recent.grid.rows and w.toolbar.isVisible(),
+                    "sample name and full digest",
+                )
                 verify(
                     w.position == report["start"]
                     and to_offset(report, to_va(report, w.position)) == w.position,
@@ -137,6 +151,17 @@ def run(app, output=None):
                 wait()
                 verify(w.position == r[0], "back")
                 w.store_notes({r[0]: "Тест <note>"})
+                w.notes.table.selectRow(0)
+                verify(w.edit_bookmark.isEnabled() and w.delete_bookmark.isEnabled(), "selected bookmark")
+                w.notes.search.setText("нет совпадений")
+                w.notes.apply_filter()
+                verify(
+                    not w.notes.table.grid.order and not w.edit_bookmark.isEnabled()
+                    and not w.delete_bookmark.isEnabled(),
+                    "filtered bookmark actions",
+                )
+                w.notes.search.clear()
+                w.notes.apply_filter()
                 jump("тест <note>")
                 verify(w.current == "hex" and w.position == r[0], "jump to bookmark")
                 jump(f"VA:0x{report['entry']:X}")
@@ -203,6 +228,7 @@ def run(app, output=None):
                     w.diff.data is not None and w.diff.data["changed"] == 0 and w.diff.data["count"] == 0,
                     "identical files",
                 )
+                verify(w.diff.stack.isHidden() and w.diff.pick.isVisible(), "hide empty comparison table")
                 data = prepare(
                     w.display_name, dict(report, aliases=w.navigator.aliases), w.notes_data, w.diff
                 )
@@ -562,6 +588,7 @@ def run(app, output=None):
                     w.current == "folders" and len(folders.table.grid.order) == 1,
                     "return to filtered folder list",
                 )
+                verify(w.save_action.isEnabled() and folders.export_btn.isEnabled(), "save compared folders")
                 saved_result = folders.result
                 w.reload()
                 w.escape()
@@ -569,7 +596,7 @@ def run(app, output=None):
                 verify(folders.result is saved_result and not w.job.process, "cancel folder refresh")
                 folders.swap()
                 verify(
-                    not folders.result and not folders.export_btn.isEnabled(),
+                    not folders.result and not folders.export_btn.isEnabled() and not w.save_action.isEnabled(),
                     "discard rows for different roots",
                 )
                 w.open_files([str(after), str(before)])
