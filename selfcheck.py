@@ -466,7 +466,7 @@ def run(app, output=None):
                 first.write_text("Обновление", encoding="utf8")
                 second.rename(folder / "renamed.txt")
                 third.unlink()
-                (folder / "new.csv").write_bytes(b"item;price\r\nbanana;150\r\n")
+                (folder / "new.csv").write_bytes(b"id;price\r\nbanana;150\r\n")
                 w.reload()
                 wait()
                 verify(
@@ -484,11 +484,11 @@ def run(app, output=None):
                     "CSV automatic view",
                 )
                 w.data_view.delimiter.setCurrentIndex(1)
-                verify(w.data_view.table.grid.rows[0][2] == "item;price", "manual CSV delimiter")
+                verify(w.data_view.table.grid.rows[0][2] == "id;price", "manual CSV delimiter")
                 w.data_view.delimiter.setCurrentIndex(2)
                 w.data_view.first_row_header.setChecked(True)
                 verify(
-                    w.data_view.table.grid.headers == ["Смещение", "№ строки", "item", "price"]
+                    w.data_view.table.grid.headers == ["Смещение", "№ строки", "id", "price"]
                     and len(w.navigator.parts.grid.rows) == 1
                     and "banana" in w.navigator.parts.grid.rows[0][0],
                     "CSV column names and navigator refresh",
@@ -500,9 +500,27 @@ def run(app, output=None):
                     "close file preserves project",
                 )
                 revision = work / "новая таблица.csv"
-                revision.write_bytes(b"item;price\r\norange;140\r\nbanana;150\r\n")
+                revision.write_bytes(b"id;price\r\norange;140\r\nbanana;150\r\n")
                 w.open_files([str(folder / "new.csv"), str(revision)])
                 wait()
+                verify(
+                    w.diff.view.currentIndex() == 2 and w.diff.data is not None
+                    and w.diff.data["structured"]["key"] == "id"
+                    and w.diff.data["structured"]["added"] == 1
+                    and w.diff.data_rows.isVisible(),
+                    "match records by id despite insertion",
+                )
+                w.focus_search()
+                w.diff.search.setText("orange")
+                w.find_next(False)
+                verify(w.diff.data_rows.table.current()[4] == -1, "find a new record before filter timeout")
+                w.diff.key.activated.emit(w.diff.key.findData("price"))
+                wait()
+                verify(
+                    w.diff.data is not None and w.diff.key.currentData() == w.diff.data["structured"]["key"] == "price",
+                    "compare again with an explicit key",
+                )
+                w.diff.view.setCurrentIndex(1)
                 verify(
                     w.current == "diff"
                     and w.diff.view.currentIndex() == 1
@@ -512,6 +530,7 @@ def run(app, output=None):
                 )
                 html = html_report(prepare(w.display_name, w.report, [], w.diff)).decode("utf-8")
                 verify("orange;140" in html and "Построчное сравнение" in html, "text differences in HTML")
+                verify("Сравнение данных" in html and "Ключ «price»" in html, "keyed differences in HTML")
                 w.diff.view.setCurrentIndex(0)
                 verify(
                     w.diff.listing.isVisible() and w.diff.listing.table.grid.rows,
@@ -520,8 +539,22 @@ def run(app, output=None):
                 w.reload()
                 wait()
                 verify(
-                    w.diff.other == revision and w.diff.data is not None and w.diff.data["changed"],
+                    w.diff.other == revision and w.diff.data is not None and w.diff.data["changed"]
+                    and w.diff.key.currentData() == "price",
                     "reload both sides of a comparison",
+                )
+                source_json, updated = work / "исходный.json", work / "правка.json"
+                source_json.write_bytes(b'{"name":"a","value":100}')
+                updated.write_bytes(b'{"value":120, "name":"a"}')
+                w.open_files([str(source_json), str(updated)])
+                wait()
+                w.find_next(True)
+                change = w.diff.data_rows.table.current()
+                verify(
+                    w.diff.data is not None and w.diff.data["structured"]["total"] == 1
+                    and change[1:4] == ["$.value", "100", "120"]
+                    and w.position == source_json.read_bytes().index(b"100"),
+                    "preview changed JSON value in the original after key reordering",
                 )
                 before, after = work / "до", work / "после"
                 for directory in (before, after):

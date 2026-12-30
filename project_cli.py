@@ -10,6 +10,7 @@ from folder_diff import PARTIAL_WARNING, compare_folders
 from project_core import (
     MAX_SOURCES,
     MODES,
+    _stamp,
     checked_path,
     local_path,
     scan,
@@ -17,6 +18,7 @@ from project_core import (
     search_bytes,
 )
 from project_io import bind_project, changes, csv_bytes, dump_project, read_project
+from structured_diff import FIELDS, diff_structured
 
 CHANGE_FIELDS = ("status", "path", "old_path", "size", "old_size", "sha256", "old_sha256")
 SNAPSHOT_DIFF_WARNING = (
@@ -38,7 +40,7 @@ class Parser(argparse.ArgumentParser):
 def _parser():
     program = "SakaStudio.exe --project-cli" if getattr(sys, "frozen", False) else "python project_cli.py"
     parser = Parser(
-        prog=program, description="saka studio · Работа с локальными папками и снимками.", allow_abbrev=False
+        prog=program, description="saka studio · Работа с файлами, папками и снимками.", allow_abbrev=False
     )
     commands = parser.add_subparsers(dest="command", required=True)
     inventory = commands.add_parser("scan", help="Создать снимок .saka", allow_abbrev=False)
@@ -57,7 +59,13 @@ def _parser():
     )
     folders.add_argument("left", metavar="LEFT", help="Исходная папка")
     folders.add_argument("right", metavar="RIGHT", help="Новая папка")
-    for command in (inventory, find, diff, folders):
+    compare = commands.add_parser(
+        "compare", help="Сравнить данные CSV, TSV, JSON или JSONL", allow_abbrev=False
+    )
+    compare.add_argument("left", metavar="LEFT", help="Исходный файл")
+    compare.add_argument("right", metavar="RIGHT", help="Новый файл")
+    compare.add_argument("--key", default="", metavar="NAME", help="Имя уникального столбца CSV или TSV")
+    for command in (inventory, find, diff, folders, compare):
         command.add_argument(
             "-o",
             "--output",
@@ -134,6 +142,24 @@ def _run(args):
                     hit["path"] = Path(hit["path"]).relative_to(snapshot["paths"][0]).as_posix()
             document = {"hits": rows, "error_count": len(result["errors"]), "truncated": result["truncated"]}
             fields: tuple[str, ...] = ("path", "offset", "length", "preview")
+        elif args.command == "compare":
+            left, right = checked_path(args.left), checked_path(args.right)
+            if not left.is_file() or not right.is_file():
+                raise UsageError("Для compare укажите два файла.")
+            stamps = [_stamp(path.stat()) for path in (left, right)]
+            document = diff_structured(left, right, key=args.key)
+            if not document:
+                raise UsageError("Укажите две таблицы CSV/TSV, два файла JSON или два файла JSONL/NDJSON.")
+            if not document["available"]:
+                _message(document["warning"])
+                return 1
+            if stamps != [_stamp(checked_path(path).stat()) for path in (left, right)]:
+                _message("Файл изменился во время сравнения. Отчёт не создан.")
+                return 1
+            fields = FIELDS
+            rows = [dict(zip(fields, row, strict=True)) for row in document.pop("rows")]
+            document["changes"] = rows
+            partial = document["truncated"] or document["preview"]
         elif args.command == "folders":
             document = compare_folders(args.left, args.right)
             # Local diagnostics can contain absolute paths. Keep exported paths relative.
@@ -163,6 +189,8 @@ def _run(args):
     if partial:
         if args.command == "folders":
             _message(PARTIAL_WARNING)
+        elif args.command == "compare":
+            _message("В отчёте показана только часть изменений или сокращены длинные значения.")
         elif args.command == "diff":
             _message(SNAPSHOT_DIFF_WARNING)
         else:

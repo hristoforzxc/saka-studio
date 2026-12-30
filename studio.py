@@ -268,6 +268,7 @@ class Studio(Workbench):
             ("archive", self.archive, 1, None),
             ("diff", self.diff.listing, 0, 1),
             ("diff", self.diff.text_rows, 5, 6),
+            ("diff", self.diff.data_rows, 4, 5),
             ("notes", self.notes, 0, None),
         ]:
             page.table.selected.connect(lambda r, k=key, i=index, n=size: self.preview_row(k, r, i, n))
@@ -287,7 +288,7 @@ class Studio(Workbench):
                 table.saveRequested.connect(self.export_csv)
 
     def preview_row(self, key, record, index, size):
-        if self.current == key and record:
+        if self.current == key and record and record[index] >= 0:
             self.cursor_at(record[index], length=record[size] if size is not None else 1)
 
     def resolve_paths(self):
@@ -531,7 +532,9 @@ class Studio(Workbench):
             "resources": "Enter   Открыть байты ресурса",
             "archive": "Enter   Разобрать выбранный файл",
             "notes": "Ctrl+B   Закладка по текущему смещению",
-            "diff": "Ctrl+D   Выбрать второй файл" if not self.diff.data else "Ctrl+D   Сравнить с другим файлом",
+            "diff": "Ctrl+D   Выбрать второй файл" if not self.diff.data else (
+                "Ctrl+F   Фильтр    ·    F3 / Shift+F3   По отличиям    ·    Enter   Показать байты    ·    F5   Повторить"
+            ),
             "catalog": "Ctrl+F   Поиск по каталогу",
             "settings": "Enter   Указать путь",
         }
@@ -625,7 +628,10 @@ class Studio(Workbench):
                 self.go("catalog")
                 editor = self.catalog.search
         elif self.current == "diff" and self.diff.stack.isHidden():
-            self.diff.pick.setFocus()
+            if self.diff.key.isVisible():
+                self.diff.key.setFocus()
+            else:
+                self.diff.pick.setFocus()
             return
         elif self.current == "notes" and not self.notes_data:
             self.status("Ctrl+B   Добавить первую закладку")
@@ -651,6 +657,8 @@ class Studio(Workbench):
             self.hex.search(reverse)
         elif self.current == "modules" and self.modules.stack.currentIndex() == 1:
             self.modules.search()
+        elif self.current == "diff":
+            self.diff.find_next(reverse)
         else:
             self.focus_search()
 
@@ -695,6 +703,7 @@ class Studio(Workbench):
         length=1,
         expected_hash=None,
         expected_other_hash=None,
+        compare_key="",
     ):
         path = Path(filename).absolute()
         if not path.is_file():
@@ -777,7 +786,7 @@ class Studio(Workbench):
             if report["warnings"] and initial != "overview":
                 self.status("Предупреждения разбора доступны в обзоре и журнале")
             if compare_with:
-                self.diff.compare(compare_with, expected_other_hash)
+                self.diff.compare(compare_with, expected_other_hash, compare_key)
 
         self.clr.timer.stop()
         self.job.start("Анализ файла", {"file": path, "mode": "analyze"}, loaded, 600)
@@ -791,6 +800,7 @@ class Studio(Workbench):
             self.open_path(
                 self.path,
                 compare_with=self.diff.other if self.current == "diff" else None,
+                compare_key=self.diff.requested_key if self.current == "diff" else "",
                 display_name=self.display_name,
                 parents=self.parents,
                 page=self.current,

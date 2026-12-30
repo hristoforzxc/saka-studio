@@ -3,7 +3,7 @@
 from pathlib import Path
 
 NAME = "saka studio"
-VERSION = (2026, 12, 28, 2)
+VERSION = (2026, 12, 30, 1)
 EXE = "SakaStudio"
 PREVIOUS = "NEON Studio"
 ICON = Path(__file__).with_name("saka.ico")

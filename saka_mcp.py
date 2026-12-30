@@ -13,6 +13,7 @@ from data_rows import FORMATS, MAX_BYTES
 from mcp_edits import EXTENSIONS, HISTORY_SIZE, Edits
 from mcp_workspace import SCAN_BYTES, SNAPSHOTS, Workspace
 from project_core import ENCODINGS as SEARCH_ENCODINGS
+from structured_diff import MAX_BYTES as COMPARE_BYTES
 from text_codec import ENCODINGS
 
 HANDSHAKES = ("2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25")
@@ -49,7 +50,10 @@ def parameter(tool, key, default):
             spec["enum"] = list(VIEWS)
         elif key == "sha256":
             spec["pattern"] = "^([a-fA-F0-9]{64})?$"
-        elif key in ("path", "folder"):
+        elif key == "key":
+            spec["maxLength"] = 128
+            spec["description"] = "Unique CSV/TSV column header. Leave empty for automatic matching."
+        elif key in ("path", "folder", "left", "right"):
             spec["description"] = "Relative to the project root, use / between components."
     if default is not inspect.Parameter.empty:
         spec["default"] = default
@@ -146,6 +150,7 @@ class Server:
             "writable": self.workspace.writable,
             "window": self.window is not None,
             "text_bytes": MAX_BYTES,
+            "structured_compare_bytes": COMPARE_BYTES,
             "scan_bytes": SCAN_BYTES,
             "patch_extensions": list(EXTENSIONS),
             "undo_limit": HISTORY_SIZE,

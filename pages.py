@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
 from analysis import address, human
 from app_info import NAME
 from engines import recommended
+from reports import structured_summary
 from widgets import (
     ACCENT,
     BLUE,
@@ -395,15 +396,29 @@ class Differences(QWidget):
         top = row()
         self.title = label("Сравнение файлов", "sub", selectable=True, wrap=True)
         top.addWidget(self.title, 1)
-        self.view = combo(["Байты", "Строки"], "diffMode", "Способ сравнения")
+        self.view = combo(["Байты", "Строки", "Данные"], "diffMode", "Способ сравнения")
         self.view.setFixedWidth(108)
-        self.view.setToolTip("Сравнение строк доступно для текста до 1 МиБ, 10 000 строк и 8 192 знаков в строке.")
+        self.view.setToolTip(
+            "Строки — текст до 1 МиБ, 10 000 строк и 8 192 знаков в строке.\n"
+            "Данные — сравнение полей таблиц и значений JSON."
+        )
         top.addWidget(self.view)
         self.pick = button("Выбрать второй файл…", host.compare_dialog, "diff", "tinted", name="pickSecond")
         top.addWidget(self.pick)
         layout.addLayout(top)
+        details = row(gap=8)
+        self.key_label = label("Ключ", "muted")
+        self.key = combo([], "diffKey", "Ключ для сравнения записей")
+        self.key.setFixedWidth(148)
+        self.key.setToolTip("Выберите столбец с уникальными значениями в обоих файлах")
+        self.key.activated.connect(self.change_key)
+        details.addWidget(self.key_label)
+        details.addWidget(self.key)
         self.message = label("", "muted", True, True)
-        layout.addWidget(self.message)
+        details.addWidget(self.message, 1)
+        layout.addLayout(details)
+        self.warning = label("", "warn", True, True)
+        layout.addWidget(self.warning)
         table = Table(
             "differences",
             ["Смещение", "Длина", "Первый файл · HEX", "Второй файл · HEX"],
@@ -430,9 +445,26 @@ class Differences(QWidget):
             ("Копировать исходную строку", lambda r: QApplication.clipboard().setText(r[3])),
             ("Копировать новую строку", lambda r: QApplication.clipboard().setText(r[4])),
         ]
+        self.data_rows = FilterTable(
+            Table(
+                "dataDifferences",
+                ["Изменение", "Путь", "Было", "Стало"],
+                [104, 0, 0, 0],
+                colors={1: BLUE, 2: GOLD, 3: ACCENT},
+                monospaced=(1, 2, 3),
+            ),
+            "Фильтр по пути, значению или изменению",
+        )
+        self.data_rows.table.picked.connect(self.jump_data)
+        self.data_rows.table.extra_actions = [
+            ("Копировать путь", lambda r: QApplication.clipboard().setText(r[1])),
+            ("Копировать исходное значение", lambda r: QApplication.clipboard().setText(r[2])),
+            ("Копировать новое значение", lambda r: QApplication.clipboard().setText(r[3])),
+        ]
         self.stack = QStackedWidget()
-        self.stack.addWidget(self.listing)
-        self.stack.addWidget(self.text_rows)
+        self.modes = (self.listing, self.text_rows, self.data_rows)
+        for listing in self.modes:
+            self.stack.addWidget(listing)
         self.view.currentIndexChanged.connect(self.show_mode)
         layout.addWidget(self.stack, 1)
         layout.setAlignment(Qt.AlignmentFlag.AlignTop)
@@ -441,11 +473,54 @@ class Differences(QWidget):
     def show_mode(self):
         index = self.view.currentIndex()
         self.stack.setCurrentIndex(index)
-        active = self.text_rows if index else self.listing
+        active = self.modes[index]
         self.search = active.search
         self.stack.setVisible(bool(active.table.grid.rows))
-        text = self.data.get("text") if self.data else None
-        self.message.setText(text["summary"] if index and text else self.byte_summary)
+        result = self.data or {}
+        data = result.get("structured", {})
+        show_options = index == 2 or not data.get("available")
+        warning = data.get("warning", "") if show_options else ""
+        self.warning.setText(warning)
+        self.warning.setVisible(bool(warning))
+        show_key = show_options and bool(data.get("columns"))
+        self.key.setVisible(show_key)
+        self.key_label.setVisible(show_key)
+        if index == 2 and data:
+            self.message.setText(structured_summary(data, include_key=not self.requested_key))
+        elif index == 1 and "text" in result:
+            self.message.setText(result["text"]["summary"])
+        else:
+            self.message.setText(self.byte_summary)
+
+    def change_key(self, index):
+        key = self.key.itemData(index)
+        # Keep the displayed key in sync with the rows even if the worker is cancelled.
+        self.key.setCurrentIndex(self.key.findData(self.requested_key))
+        if self.other and key is not None and key != self.requested_key:
+            self.compare(self.other, self.expected_hash, key)
+
+    def find_next(self, reverse):
+        active = self.modes[self.view.currentIndex()]
+        if active.timer.isActive():
+            active.apply_filter()
+        table = active.table
+        count = len(table.grid.order)
+        if not count:
+            self.host.focus_search()
+            return
+        current = table.currentIndex().row()
+        if reverse and current < 0:
+            current = 0
+        target = (current + (-1 if reverse else 1)) % count
+        table.selectRow(target)
+        table.scrollTo(table.grid.index(target, 0))
+        table.setFocus()
+
+    def jump_data(self, item):
+        if item[4] < 0:
+            self.host.status("Добавленное значение есть только во втором файле")
+        else:
+            self.host.navigate(item[4], "hex", max(1, item[5]))
 
     def jump_text(self, item):
         if item[5] < 0:
@@ -454,22 +529,26 @@ class Differences(QWidget):
             self.host.navigate(item[5], "hex", max(1, item[6]))
 
     def clear(self):
-        self.data = self.other = None
+        self.data = self.other = self.expected_hash = None
+        self.requested_key = ""
+        self.key.clear()
         self.title.setText("Сравнение файлов")
         self.title.setToolTip("")
         self.byte_summary = "Можно также перетащить в окно два файла сразу."
         self.view.setCurrentIndex(0)
         self.view.hide()
         self.text_rows.set_rows([])
+        self.data_rows.set_rows([])
         self.listing.set_rows([])
         self.show_mode()
 
-    def compare(self, second, expected_hash=None):
+    def compare(self, second, expected_hash=None, key=""):
         second = Path(second).absolute()
 
         def loaded(result):
             self.data = result
             self.other = second
+            self.expected_hash = expected_hash
             self.title.setText(f"{self.host.display_name}   ↔   {second.name}")
             self.title.setToolTip(str(second))
             count, changed = result["count"], result["changed"]
@@ -482,12 +561,24 @@ class Differences(QWidget):
             self.byte_summary = text
             self.listing.set_rows(result["regions"])
             self.text_rows.set_rows(result.get("text", {}).get("rows", []))
-            self.view.setVisible("text" in result)
-            self.view.setCurrentIndex(int("text" in result))
+            data = result.get("structured", {})
+            self.data_rows.set_rows(data.get("rows", []))
+            self.key.clear()
+            self.key.addItem("Авто", "")
+            for name in data.get("columns", []):
+                self.key.addItem(name, name)
+            if key and self.key.findData(key) < 0:
+                self.key.addItem(f"{key} (нет)", key)
+            self.requested_key = key
+            self.key.setCurrentIndex(self.key.findData(key))
+            self.view.model().item(1).setEnabled("text" in result)
+            self.view.model().item(2).setEnabled(bool(data))
+            self.view.setVisible("text" in result or bool(data))
+            self.view.setCurrentIndex(2 if data.get("available") or (key and data) else int("text" in result))
             self.show_mode()
             self.host.go("diff")
 
-        self.host.run("compare", "Сравнение файлов", loaded, other=second, expected_hash=expected_hash)
+        self.host.run("compare", "Сравнение файлов", loaded, other=second, expected_hash=expected_hash, key=key)
 
     def jump(self, item):
         if item[0] >= self.host.report["size"]:

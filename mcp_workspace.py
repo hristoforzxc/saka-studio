@@ -11,6 +11,7 @@ from pathlib import Path
 import project_core as core
 from data_rows import MAX_BYTES, TEXT_COLUMNS, guess_format, read_rows
 from project_io import _member, changes
+from structured_diff import FIELDS, diff_structured
 from text_codec import BOMS, decode, detect
 from text_diff import diff_text
 
@@ -199,16 +200,32 @@ class Workspace:
             row["path"] = Path(row["path"]).relative_to(self.root).as_posix()
         return {**status, **page(result["hits"], start, limit)}
 
-    def compare_files(self, left, right, start=0, limit=50):
-        """Compare two files by SHA-256 and show aligned line changes for text."""
+    def compare_files(self, left, right, start=0, limit=50, key="", data_only=False):
+        """Compare hashes and lines. CSV/TSV and JSON/JSONL also return structured changes.
+
+        Set data_only to omit raw lines. Use structured.next_start to page structured.items.
+        Check structured.available, truncated and preview before interpreting results.
+        """
         before, after = self.inspect_file(left), self.inspect_file(right)
-        diff = diff_text(self.file(left), self.file(right))
+        data = diff_structured(self.file(left), self.file(right), key=key)
+        if not data and (data_only or key):
+            raise ValueError("Укажите две таблицы CSV/TSV, два файла JSON или два файла JSONL/NDJSON.")
+        diff = {} if data_only else diff_text(self.file(left), self.file(right))
         if before != self.inspect_file(left) or after != self.inspect_file(right):
             raise ValueError("Во время сравнения файл изменился. Повторите запрос.")
-        return {
+        result = {
             "left": before,
             "right": after,
             "identical": before["sha256"] == after["sha256"],
+        }
+        if data:
+            # The engine counts all differences, even when the row cache reaches its limit.
+            window = page(data.pop("rows"), start, limit)
+            result["structured"] = {**window, **data, "fields": list(FIELDS)}
+        if data_only:
+            return result
+        return {
+            **result,
             "summary": diff.get("summary", "Построчное сравнение недоступно."),
             "columns": ["old_line", "new_line", "status", "before", "after", "offset", "byte_length"],
             **page(diff.get("rows", []), start, limit),

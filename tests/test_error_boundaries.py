@@ -8,6 +8,7 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 import analysis
+import jobs
 import main
 import selfcheck
 from studio import Studio
@@ -23,6 +24,25 @@ class ErrorBoundaryTest(unittest.TestCase):
         self.addCleanup(work.cleanup)
         self.root = Path(work.name)
         self.result = self.root / "result.json"
+
+    def test_worker_cleanup_retries_delayed_release(self):
+        folder = self.root / "worker"
+        folder.mkdir()
+        directory = Mock()
+        directory.name = str(folder)
+        directory.cleanup.side_effect = lambda: folder.rmdir() if directory.cleanup.call_count == 3 else None
+        with patch("jobs.time.sleep") as sleep:
+            jobs.cleanup_worker(directory)
+        self.assertFalse(folder.exists())
+        self.assertEqual(directory.cleanup.call_count, 3)
+        self.assertEqual(sleep.call_count, 2)
+
+    def test_worker_cleanup_is_bounded(self):
+        directory = Mock()
+        directory.name = str(self.root)
+        with patch("jobs.time.sleep"), self.assertLogs("jobs", level="WARNING"):
+            jobs.cleanup_worker(directory)
+        self.assertEqual(directory.cleanup.call_count, 4)
 
     def test_truncated_request_returns_json_for_file_and_project(self):
         for name in ("request.json", "project.json"):

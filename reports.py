@@ -9,6 +9,7 @@ from PySide6.QtCore import QIODevice, QSaveFile
 
 from analysis import address, human, to_va
 from app_info import LOGO, NAME
+from data_rows import number
 
 
 def write_file(path, data, protected):
@@ -36,6 +37,26 @@ def prepare(name, report, notes, diff):
 
 def json_report(report):
     return json.dumps(report, ensure_ascii=False, indent=2).encode("utf8", "backslashreplace")
+
+
+def structured_summary(data, *, include_key=True):
+    parts = [data["format"]]
+    if not data["available"]:
+        parts.append("Не удалось сравнить данные.")
+    else:
+        if data["key"] and include_key:
+            parts.append(f'Ключ «{data["key"]}»')
+        elif not data["key"] and data["columns"]:
+            parts.append("По номеру записи")
+        if data["total"]:
+            parts.extend((
+                f'Изменено {number(data["changed"])}',
+                f'Добавлено {number(data["added"])}',
+                f'Удалено {number(data["removed"])}',
+            ))
+        else:
+            parts.append("Данные совпадают.")
+    return "   ·   ".join(parts)
 
 
 _HTML_ROWS = 1_000
@@ -96,9 +117,6 @@ def html_report(report):
     def text(value):
         return escape(str(value))
 
-    def number(value):
-        return f"{value:,}".replace(",", "\u202f")
-
     links = []
     out = []
 
@@ -121,7 +139,7 @@ def html_report(report):
             out.append(f"<tr>{cells}</tr>")
         out.append("</tbody></table></div>")
 
-    def block(key, title, headers, items, addresses=(), *, total=None, format_row=None):
+    def block(key, title, headers, items, addresses=(), *, total=None, format_row=None, noun="записей"):
         if not items:
             return
         count = len(items) if total is None else total
@@ -129,7 +147,7 @@ def html_report(report):
             heading(key, title, count)
         if count > len(items):
             out.append(
-                f"<p>В HTML показаны первые {number(min(_HTML_ROWS, len(items)))} диапазонов. "
+                f"<p>В HTML показаны первые {number(min(_HTML_ROWS, len(items)))} {noun}. "
                 f"В JSON сохраняются первые {number(len(items))}.</p>"
             )
         elif count > _HTML_ROWS:
@@ -210,6 +228,16 @@ def html_report(report):
     if "comparison" in report:
         result = report["comparison"]
         heading("comparison", f'Сравнение с {result["file"]}', link="Сравнение")
+        if data := result.get("structured"):
+            out.append("<h3>Сравнение данных</h3><p>" + text(structured_summary(data)) + "</p>")
+            if data["warning"]:
+                out.append("<p>" + text(data["warning"]) + "</p>")
+            if data["available"]:
+                block(
+                    "", "Сравнение данных", ["Изменение", "Путь", "Было", "Стало"],
+                    data["rows"], total=data["total"], format_row=lambda item: item[:4],
+                )
+            out.append("<h3>Побайтное сравнение</h3>")
         if result["changed"]:
             out.append(
                 f'<p>Отличающихся байтов — {number(result["changed"])}. '
@@ -219,7 +247,7 @@ def html_report(report):
             out.append("<p>Файлы совпадают побайтно.</p>")
         block(
             "", "Диапазоны отличий", ["Смещение", "Длина, Б", "Первый файл", "Второй файл"],
-            result["regions"], (0,), total=result["count"],
+            result["regions"], (0,), total=result["count"], noun="диапазонов",
         )
         if "text" in result:
             lines = result["text"]

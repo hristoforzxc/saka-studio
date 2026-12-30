@@ -101,7 +101,24 @@ def detect_delimiter(text):
     return max(",;\t|", key=score)
 
 
-def tabular(text, codec, base, delimiter, truncated):
+def _cell_ranges(raw, values, delimiter, codec, start):
+    """Recover source spans from csv.reader values, including quotes and escaped quotes."""
+    pos = 0
+    step = len(delimiter.encode(codec))
+    for value in values:
+        size = len(value)
+        if raw.startswith('"', pos):
+            size += 2 + value.count('"')
+        end = pos + size
+        if end > len(raw) or (end < len(raw) and raw[end] != delimiter):
+            raise ValueError("Не удалось определить границы ячейки.")
+        width = len(raw[pos:end].encode(codec))
+        yield value, start, width
+        start += width + step
+        pos = end + 1
+
+
+def tabular(text, codec, base, delimiter, truncated, *, spans=False):
     stream = io.StringIO(text, newline="")
     reader = csv.reader(stream, delimiter=delimiter, strict=True)
     previous, line = 0, 1
@@ -119,7 +136,9 @@ def tabular(text, codec, base, delimiter, truncated):
         raw = text[previous:end]
         if len(values) > MAX_COLUMNS:
             raise ValueError(f"В записи со строки {line} больше {MAX_COLUMNS} полей.")
-        yield base, line, *values, len(raw.rstrip("\r\n").encode(codec)) or len("\n".encode(codec))
+        body = raw.rstrip("\r\n")
+        fields = _cell_ranges(body, values, delimiter, codec, base) if spans else values
+        yield base, line, *fields, len(body.encode(codec)) or len("\n".encode(codec))
         base += len(raw.encode(codec))
         previous, line = end, reader.line_num + 1
 

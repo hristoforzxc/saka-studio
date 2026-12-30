@@ -71,7 +71,7 @@ def gui_test(command: list[str], report: Path) -> dict:
     if process.returncode or not result.get("ok"):
         print(f"GUI self-test failed: {result}", flush=True)
         process.check_returncode()
-    require(result["ok"] is True and len(result["checks"]) >= 88, "Incomplete GUI checks")
+    require(result["ok"] is True and len(result["checks"]) >= 93, "Incomplete GUI checks")
     print(f"Passed {len(result['checks'])} GUI checks")
     return result
 
@@ -82,6 +82,8 @@ def smoke_mcp(command: list[str], work: Path) -> None:
     root.mkdir()
     target = root / "notes.txt"
     target.write_bytes("строка".encode())
+    (root / "a.json").write_bytes(b'{"name":"J","price":20}')
+    (root / "b.json").write_bytes(b'{ "price": 21, "name":"J" }')
     messages: list[dict] = [
         {
             "id": 1,
@@ -99,16 +101,26 @@ def smoke_mcp(command: list[str], work: Path) -> None:
             "method": "tools/call",
             "params": {"name": "read_text", "arguments": {"path": target.name}},
         },
+        {
+            "id": 4,
+            "method": "tools/call",
+            "params": {
+                "name": "compare_files",
+                "arguments": {"left": "a.json", "right": "b.json", "data_only": True},
+            },
+        },
     ]
     payload = b"".join(json.dumps({"jsonrpc": "2.0", **m}).encode() + b"\n" for m in messages)
     result = subprocess.run(
         [*command, "--mcp", "--root", str(root)], input=payload, capture_output=True, check=True, timeout=60
     )
     replies = [json.loads(line) for line in result.stdout.splitlines()]
-    require([r["id"] for r in replies] == [1, 2, 3], "Unexpected MCP stdout")
+    require([r["id"] for r in replies] == [1, 2, 3, 4], "Unexpected MCP stdout")
     names = {t["name"] for t in replies[1]["result"]["tools"]}
     require("preview_patch" in names and "apply_patch" not in names, "Read-only tools expected")
     require(replies[2]["result"]["structuredContent"]["text"] == "строка", "MCP text mismatch")
+    data = replies[3]["result"]["structuredContent"]["structured"]
+    require(data["total"] == 1 and data["items"][0][1:4] == ["$.price", "20", "21"], "MCP JSON mismatch")
     print("MCP stdio handshake, discovery and Unicode read passed")
 
 
@@ -151,6 +163,13 @@ def smoke_test(folder: Path, work: Path) -> None:
         "Portable diff",
     )
     print("Unpacked CLI, portable scan, move, search and diff passed")
+    (work / "old.csv").write_bytes(b"id,name\n1,A\n2,B\n")
+    (work / "new.tsv").write_bytes(b"name\tid\nC\t2\nA\t1\n")
+    project("compare", "old.csv", "new.tsv", "--key", "id", "-o", "records.json")
+    [change] = json.loads((work / "records.json").read_bytes())["changes"]
+    require((change["path"], change["before"], change["after"]) == ('id="2" · name', "B", "C"), "CSV diff")
+    require(change["offset_a"] == 14 and change["offset_b"] == 8, "Wrong cell offsets")
+    print("Structured CSV, TSV and MCP JSON comparisons passed")
 
 
 def build() -> None:

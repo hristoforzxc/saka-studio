@@ -589,11 +589,15 @@ def worker(request_file):
                         if hashlib.sha256(other).hexdigest() != request["expected_hash"]:
                             raise ValueError("Второй файл изменился. Обновите список и повторите сравнение.")
                     result = json.loads(neoncore.compare(request["file"], request["other"]))
+                    from structured_diff import diff_structured
                     from text_diff import diff_text
 
                     text_comparison = diff_text(request["file"], request["other"])
                     if text_comparison:
                         result["text"] = text_comparison
+                    structured = diff_structured(request["file"], request["other"], request.get("key", ""))
+                    if structured:
+                        result["structured"] = structured
             elif mode == "search":
                 import neoncore
 

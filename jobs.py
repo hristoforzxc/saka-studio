@@ -1,12 +1,28 @@
 """One cancellable subprocess per operation. Nothing in the GUI parses native objects."""
 
 import json
+import logging
 import sys
 import tempfile
+import time
 from collections.abc import Callable
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QProcess, QTimer, Signal
+
+
+def cleanup_worker(directory: tempfile.TemporaryDirectory[str]) -> None:
+    # On Windows the worker can exit before its directory handle is released.
+    # TemporaryDirectory(ignore_cleanup_errors=True) may leave files behind.
+    path = Path(directory.name)
+    directory.cleanup()
+    for delay in (0.01, 0.03, 0.08):
+        if not path.exists():
+            return
+        time.sleep(delay)
+        directory.cleanup()
+    if path.exists():
+        logging.getLogger(__name__).warning("Temporary worker directory still in use after cleanup")
 
 
 class Job(QObject):
@@ -128,6 +144,6 @@ class Job(QObject):
             self.process.deleteLater()
         self.process = self.callback = None
         if self.directory is not None:
-            self.directory.cleanup()
+            cleanup_worker(self.directory)
             self.directory = None
         self.activity.emit("")
